@@ -4,12 +4,7 @@
 \alias{dr_con}
 \title{Connect to a derived DATRAS parquet table}
 \usage{
-dr_con(
-  table,
-  path = "https://heima.hafro.is/~einarhj/datras",
-  quiet = TRUE,
-  type = lifecycle::deprecated()
-)
+dr_con(table, path = DR_WEB, quiet = TRUE, type = lifecycle::deprecated())
 }
 \arguments{
 \item{table}{One of:
@@ -76,7 +71,9 @@ Total Length, for the few species DATRAS measures otherwise:
 }}
 
 \item{path}{Location of the parquet directory, local or remote. Trailing
-slashes are stripped; \code{~} is expanded for local paths.}
+slashes are stripped; \code{~} is expanded for local paths. Defaults to
+the \code{tables-v2026.12} release of
+\url{https://github.com/einarhjorleifsson/mimisbrunnur}.}
 
 \item{quiet}{Logical. If \code{FALSE}, report what was connected to.}
 

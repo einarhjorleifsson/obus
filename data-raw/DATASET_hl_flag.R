@@ -274,6 +274,4 @@ dr_write(dplyr::copy_to(duckdbfs::cached_connection(), codes,
          "hl_flag_code")
 
 message("\nPublish with:")
-for (f in c("hl_flag", "hl_flag_code")) {
-  message(sprintf("  scp data-raw/to_https/%s.parquet einarhj@heima.hafro.is:~/public_html/datras/%s.parquet", f, f))
-}
+dr_publish_hint(c("hl_flag", "hl_flag_code"))

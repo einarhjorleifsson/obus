@@ -2724,3 +2724,73 @@ gears in ICES's conversion table (`BITS_ConversionFactor_to_TVL.csv`, cod
 only), while the four gears it does not list agree. The sentence's second half
 ("does not always preserve the submitted length grid") showed no signal: 99.9%
 of BITS cod rows match a length class. It was dropped.
+
+---
+
+## 2026-12-14 — the tables rebuilt from a full download, published as `tables-v2026.12`
+
+heima.hafro.is stopped serving (its TLS certificate no longer matches the
+host), so the data moved to GitHub releases of `einarhjorleifsson/mimisbrunnur`:
+`raw-v2026.12` (opus's archive from a full XML download on 2026-12-14) and
+`tables-v2026.12` (this build). `DR_WEB` and opus's `OP_WEB` point at the pair;
+the build scripts print upload commands instead of `scp` lines
+(`dr_publish_hint()`). October's inputs and outputs are kept, gitignored, in
+`data-raw/raw-2026-10-04/` and `data-raw/to_https-2026-10-04/`.
+
+- **Read from the release.** `dr_cache_raw()` downloaded HH, HL and CA from
+  `raw-v2026.12`; HL came back byte-identical to opus's local build.
+- **Every table has October's columns and types.** Rows: HH 150,480 ->
+  151,426; HL 14,458,213 -> 14,549,399; CA 5,978,396 -> 6,022,638;
+  `HL_length` 14,035,984 -> 14,116,632; `HL_summary` 2,296,286 -> 2,321,101;
+  `hl_flag` 1,424,062 -> 1,440,363; `species` and `length_weight` 2,022 ->
+  2,033; `hl_flag_code` 19 and `length_type_conversion` 2, unchanged.
+- **Per survey, 22 of 29 unchanged, six grew (new 2025-2026 data; IE-IAMS,
+  PT-IBTS and SCOROC by 5-10% of hauls), one shrank.** IE-IGFS lost 11 hauls:
+  2024 Q4 was resubmitted on 2026-11-02 without 9 invalid (`HaulValidity` I)
+  hauls, two invalid 2023 Q4 hauls went, and one 2021 Q4 haul changed `.id`.
+- **Build checks.** `.id` unique in HH, no HL row without a haul, CA rows with
+  no haul 305,976 (5.08%). `n_totalnumber` against summed `n_haul`: 89.03% of
+  1,931,716 groups exact, 3.82% apart by a fish or more, 1.24% by six or more.
+  The grain and schema assertions of `test-published-schema.R`, run against the
+  local files before upload, held; after upload the whole suite passed against
+  the release (591 tests, none skipped), with the working-tree opus installed
+  in a temporary library because the installed one still points at heima.
+
+**CPUEL's calculation batches, re-measured on today's fetch.** The July
+reading, "a second, coarser, sex-blind batch", does not describe what ICES
+serves now, and its rule (keep the fullest batch) loses data:
+- In EVHOE (2,801 hauls) and IE-IGFS (2,118 hauls) the second batch, dated
+  2018-12-05, holds hake (127023) and nothing else, and the haul's full batch
+  never holds hake. The two are complementary; keeping the fullest drops hake
+  from every one of those hauls.
+- In BITS, 137 hauls carry two or three batches (54 and 83), and the batches
+  overlap and disagree: of the length cells (sex ignored) present in both the
+  fullest batch and the next, 1,480 of 2,679 carry the same value. Where one
+  species of a haul has two batches (273 haul-species, all in 1994, 1997, 1998
+  and 2005, dated 2025-04-01 and 2025-04-29), `HL_length`'s `n_hour` agrees with
+  29 of 1,177 cells of the later batch and 577 of 2,374 of the earlier.
+- NS-IBTS 2027 Q1 in CPUEL is the 57 Dutch (64T2) NS-IBTS 2024 Q1 hauls again,
+  resubmitted with Year 2027 (calculated 2026-12-02; the 2024 copy 2026-06-25).
+  The exchange service serves the same 57 hauls as HH 2027 Q1: same haul
+  numbers, shoot positions, months and days, depth changed on 3 and
+  temperatures on about 20. opus's download stops at 2026, so HH has no 2027,
+  and the 2027 CPUEL rows get no `.id`.
+- CPUEL's `LngtClas` is in mm (cod 10-1400, every value a multiple of 10).
+
+**CPUEL and FL, fetched and published.** `DATASET_ices_products.R` fetched
+both products for all 983 survey-quarters in ICES's catalogue (one CPUEL cell,
+NS-IBTS 2017 Q1, stalled in `wget` for ten minutes and came through on the
+rerun; the script now sets `--timeout=120 --tries=2`). Every survey-year that
+had data in July has data now, and none that was empty in July has data now,
+for both products. Written as served plus `.id`: CPUEL 13,545,816 rows, 8
+surveys, `.id` on 92.0%; FL 61,658 rows, 24 surveys, `.id` on 98.2%. Against the
+July files no survey lost rows; CPUEL grew 0-3.5% (July's copy had dropped
+batches), FL by up to 83% (DYFS and SNS now reach back to 1985; July's started
+in 2000).
+- FL repeats a haul key in 6 surveys: in five through more than one calculation
+  batch (NS-IBTS 454 keys), in DYFS (209) within one batch, where the key lacks
+  `StationName`.
+- FL's `DateofCalculation` is YYYYDDMM in ICES's own XML (`20263103`, `20212210`
+  for July's 2021-10-22); CPUEL's `Cal_DateID` is YYYYMMDD. July's script had
+  parsed FL's into dates; the book's calculation-vintage figure
+  (`appendix-spread-methods.qmd`) read those.

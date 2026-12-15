@@ -9,7 +9,8 @@ dr_con_raw(table, path = opus::op_archive(), quiet = TRUE)
 \arguments{
 \item{table}{One of \code{"HH"}, \code{"HL"}, \code{"CA"}, \code{"LT"}.}
 
-\item{path}{Archive root -- a directory named \code{raw}, local or remote.
+\item{path}{Archive root -- a directory named \code{raw}, or a
+\code{raw-v<version>} release of it, local or remote.
 Defaults to \code{opus::op_archive()}, which honours
 \code{getOption("opus.archive")} and falls back to the published archive.}
 

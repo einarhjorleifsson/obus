@@ -244,4 +244,4 @@ dr_write(dplyr::copy_to(duckdbfs::cached_connection(), length_weight,
          "length_weight")
 
 message("\nPublish with:")
-message("  scp data-raw/to_https/length_weight.parquet einarhj@heima.hafro.is:~/public_html/datras/length_weight.parquet")
+dr_publish_hint("length_weight")

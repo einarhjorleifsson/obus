@@ -59,6 +59,9 @@ DR_RAW_TABLES <- c("HH", "HL", "CA", "LT")
 DR_TABLES     <- c("HH", "HL", "CA", "species", "HL_length", "HL_summary",
                    "hl_flag", "hl_flag_code",
                    "length_weight", "length_type_conversion")
+# The published tables: one `tables-v<version>` release in the mimisbrunnur
+# repository, paired with the `raw-v<version>` release opus::op_archive() reads.
+DR_WEB <- "https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/tables-v2026.12"
 
 #' Connect to a raw DATRAS exchange table
 #'
@@ -68,7 +71,8 @@ DR_TABLES     <- c("HH", "HL", "CA", "species", "HL_length", "HL_summary",
 #' \code{\link{dr_add_id}}) and no \code{Valid_Aphia}/\code{SpeciesSex} rename.
 #'
 #' @param table One of \code{"HH"}, \code{"HL"}, \code{"CA"}, \code{"LT"}.
-#' @param path Archive root -- a directory named \code{raw}, local or remote.
+#' @param path Archive root -- a directory named \code{raw}, or a
+#'   \code{raw-v<version>} release of it, local or remote.
 #'   Defaults to \code{opus::op_archive()}, which honours
 #'   \code{getOption("opus.archive")} and falls back to the published archive.
 #' @param quiet Logical. If \code{FALSE}, report what was connected to.
@@ -194,7 +198,9 @@ dr_con_raw <- function(table, path = opus::op_archive(), quiet = TRUE) {
 #'       \code{slope}, \code{source}. See \code{\link{dr_add_length_tl}}.}
 #'   }
 #' @param path Location of the parquet directory, local or remote. Trailing
-#'   slashes are stripped; \code{~} is expanded for local paths.
+#'   slashes are stripped; \code{~} is expanded for local paths. Defaults to
+#'   the \code{tables-v2026.12} release of
+#'   \url{https://github.com/einarhjorleifsson/mimisbrunnur}.
 #' @param quiet Logical. If \code{FALSE}, report what was connected to.
 #' @param type Deprecated; use \code{table}.
 #'
@@ -214,7 +220,7 @@ dr_con_raw <- function(table, path = opus::op_archive(), quiet = TRUE) {
 #'   # local build output
 #'   dr_con("species", path = "data-raw/to_https")
 #' }
-dr_con <- function(table, path = "https://heima.hafro.is/~einarhj/datras",
+dr_con <- function(table, path = DR_WEB,
                    quiet = TRUE, type = lifecycle::deprecated()) {
   if (lifecycle::is_present(type)) {
     lifecycle::deprecate_warn("2026.10", "dr_con(type)", "dr_con(table)")

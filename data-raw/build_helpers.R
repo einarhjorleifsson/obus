@@ -16,7 +16,11 @@ DR_RAW <- "data-raw/raw"
 # Where this build's own parquets land, before anyone publishes them.
 DR_OUT <- "data-raw/to_https"
 
-DR_SERVER <- "https://heima.hafro.is/~einarhj/datras"
+# The published raw archive this build reads: the raw-v<version> release whose
+# tables-v<version> twin the build produces. Same version on both sides.
+DR_VERSION <- "v2026.12"
+DR_RELEASES <- "https://github.com/einarhjorleifsson/mimisbrunnur/releases/download"
+DR_RAW_URL <- paste0(DR_RELEASES, "/raw-", DR_VERSION)
 
 #' Mirror the raw archive locally.
 #'
@@ -33,7 +37,7 @@ dr_cache_raw <- function(tables = c("HH", "HL", "CA"), force = FALSE) {
       message(sprintf("  %s.parquet cached (%.1f MB)", tb, file.size(dest) / 1e6))
       next
     }
-    url <- paste0(DR_SERVER, "/raw/", tb, ".parquet")
+    url <- paste0(DR_RAW_URL, "/", tb, ".parquet")
     message(sprintf("  downloading %s ...", url))
     if (utils::download.file(url, dest, mode = "wb", quiet = TRUE) != 0) {
       stop("download failed: ", url, call. = FALSE)
@@ -60,3 +64,13 @@ dr_write <- function(x, name) {
 
 #' Report a count without collecting the table.
 dr_n <- function(x) dplyr::pull(dplyr::count(x), n)
+
+#' Print the command that publishes built tables to their release.
+#'
+#' Nothing here uploads: the build stays local until someone runs these.
+dr_publish_hint <- function(tables) {
+  for (tb in tables) {
+    message(sprintf("  gh release upload tables-%s data-raw/to_https/%s.parquet --repo einarhjorleifsson/mimisbrunnur",
+                    DR_VERSION, tb))
+  }
+}

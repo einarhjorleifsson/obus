@@ -17,11 +17,11 @@ field-name or type knowledge of its own.
 
 **Two connections, one DuckDB connection.**
 
-1. **`dr_con_raw(table)`** — a lazy view over
-   `https://heima.hafro.is/~einarhj/datras/raw/{HH,HL,CA,LT}.parquet`: opus's
-   field names exactly as staged, no `.id`, nothing derived.
-2. **`dr_con(table)`** — a lazy view over what obus builds and publishes at
-   `https://heima.hafro.is/~einarhj/datras/`: `HH`, `HL` and `CA` (each the raw
+1. **`dr_con_raw(table)`** — a lazy view over `{HH,HL,CA,LT}.parquet` in the
+   `raw-v<version>` release of `einarhjorleifsson/mimisbrunnur` on GitHub:
+   opus's field names exactly as staged, no `.id`, nothing derived.
+2. **`dr_con(table)`** — a lazy view over what obus builds and publishes as the
+   paired `tables-v<version>` release: `HH`, `HL` and `CA` (each the raw
    table plus `.id`), `species`, `HL_length`, `HL_summary`, `hl_flag`,
    `hl_flag_code`, `length_weight`, `length_type_conversion`.
 
@@ -204,8 +204,16 @@ plain tibble, and the last draws it. Each rule that can be checked is a test in
 
 ------------------------------------------------------------------------
 
-## Scope and the server
+## Scope and the releases
 
+- **The data are published as GitHub releases of
+  `einarhjorleifsson/mimisbrunnur`**, a repository with no code: a pair per
+  build, `raw-v<version>` (opus's archive and its rendered dictionary) and
+  `tables-v<version>` (obus's ten tables), built from the same download. A
+  refresh is a new pair, never an overwrite, so an analysis pinned to a release
+  stays reproducible. opus's `OP_WEB` and obus's `DR_WEB` name the pair, so a
+  data refresh is also a package update. The upload commands are printed by the
+  build scripts (`dr_publish_hint()`); nothing uploads on its own.
 - `dr_con_raw()` serves `HH`, `HL`, `CA`, `LT`; `dr_con()` the ten tables above.
   `LT` is served raw only: it is litter data, unrelated to the catch tables.
 - `HH`, `HL` and `CA` exist under both connections and differ only by `.id`;
@@ -214,11 +222,16 @@ plain tibble, and the last draws it. Each rule that can be checked is a test in
   `PUBLISHED_SCHEMA`, because those names are opus's (Principle 1). They exist
   so that a join to HH does not pay `dr_add_id()` over the whole of HL or CA
   every time.
-- **Every file on the server is owned by a build script.** A published file that
+- **Every published file is owned by a build script.** A published file that
   nothing reads is invisible, not harmless: `dr_con()` refuses names it does not
-  know, which hides a stale file rather than exposing it. ICES products mirrored
-  at the server root (`CPUEL.parquet`, `FL.parquet`) are deliberate; the article
-  and the book read them directly, and `dr_con()` does not serve them.
+  know, which hides a stale file rather than exposing it. The ICES products
+  `CPUEL.parquet` and `FL.parquet`, which the articles and the book read
+  directly and `dr_con()` does not serve, are in the tables release too, owned
+  by `DATASET_ices_products.R`: ICES's names and every row, plus `.id` where the
+  product's short haul key names exactly one haul. CPUEL can carry more than one
+  calculation batch (`Cal_DateID`) for a haul, some complementary and some
+  overlapping; nothing is dropped, so a reader who sums across batches must
+  decide which to keep. FL's `DateofCalculation` is served as YYYYDDMM.
 - **`obus_retired`** (`../obus_retired`, local only) is a reference, never a
   source of settled fact. Left out on purpose, and reintroduced only when
   something real needs them: `dr_settypes()`/`dr_translate()`,
@@ -538,7 +551,7 @@ reference index in `_pkgdown.yml`; this is the map, not a second copy of it.
 
 `NAMESPACE` is roxygen2-generated; never hand-edit it.
 
-**`data-raw/`** builds what the server serves. Run by hand, in order; no script
+**`data-raw/`** builds what the releases hold. Run by hand, in order; no script
 publishes anything.
 - `build_helpers.R` — local mirror of the raw archive (`data-raw/raw`,
   gitignored), the zstd parquet writer, the gitignored output paths.
@@ -558,6 +571,11 @@ publishes anything.
   how bad it is; most flagged records are properties of the data (a species
   counted but never measured, `CNT_NO_LENGTH`), not defects. obus flags; it does
   not correct.
+- `DATASET_ices_products.R` — ICES's own CPUEL and FlexFile, fetched per survey,
+  year and quarter through icesDatras into the gitignored `data-raw/ices/`
+  (resumable, with a manifest), then written to `CPUEL.parquet` and
+  `FL.parquet` as ICES serves them plus `.id`. Runs after `DATASET_products.R`,
+  whose HH resolves the `.id`.
 - `CHECK_*.R` — the {DATRAS} and {DATRASextra} harnesses (`CHECK_datras_adapter.R`,
   `CHECK_datras_interop.R`) and one-off checks against ICES products and
   WKDATR13.

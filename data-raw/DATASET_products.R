@@ -21,7 +21,7 @@
 #   - Everything stays lazy. DuckDB streams each table straight out to parquet;
 #     nothing is collect()ed into R.
 #
-# Nothing here is published. The scp lines are printed at the end.
+# Nothing here is published. The upload commands are printed at the end.
 
 source("data-raw/build_helpers.R")
 
@@ -151,6 +151,4 @@ message(sprintf("      of which >= 6 fish : %s (%.2f%%)  -- the directional, sys
                 format(cmp$real_big, big.mark = ","), 100 * cmp$real_big / cmp$groups))
 
 message("\nPublish with:")
-for (f in c("HH", "HL", "CA", "HL_length", "HL_summary")) {
-  message(sprintf("  scp data-raw/to_https/%s.parquet einarhj@heima.hafro.is:~/public_html/datras/%s.parquet", f, f))
-}
+dr_publish_hint(c("HH", "HL", "CA", "HL_length", "HL_summary"))

@@ -66,4 +66,4 @@ dr_write(dplyr::copy_to(duckdbfs::cached_connection(), length_type_conversion,
          "length_type_conversion")
 
 message("\nPublish with:")
-message("  scp data-raw/to_https/length_type_conversion.parquet einarhj@heima.hafro.is:~/public_html/datras/length_type_conversion.parquet")
+dr_publish_hint("length_type_conversion")

@@ -144,4 +144,4 @@ dr_write(dplyr::copy_to(duckdbfs::cached_connection(), species,
          "species")
 
 message("\nPublish with:")
-message("  scp data-raw/to_https/species.parquet einarhj@heima.hafro.is:~/public_html/datras/species.parquet")
+dr_publish_hint("species")

@@ -30,30 +30,32 @@ The package code resides on [GitHub](https://github.com/einarhjorleifsson/obus).
 
 For purists, one regrets to inform that the functionality of {obus} rests on a quite substantial number of dependencies (see [DESCRIPTION](https://raw.githubusercontent.com/einarhjorleifsson/obus/refs/heads/main/DESCRIPTION) for the full list). Some of them may possibly be trimmed, but never all.
 
-Access to the parquet datafiles is, however, independent of {obus} and, for that matter, of any software platform used. The current **temporary** path to the data (with the new header lingo) used in {obus} is:
+Access to the parquet datafiles is, however, independent of {obus} and, for that matter, of any software platform used. The data are published as releases of [mimisbrunnur](https://github.com/einarhjorleifsson/mimisbrunnur), two per build: `raw-v<version>` holds the exchange tables as opus stages them (with the new header lingo and the data dictionary in each file's footer), and `tables-v<version>` holds what {obus} builds from them. The pair {obus} currently reads is:
 
 ```
 # The exchange files:
-https://heima.hafro.is/~einarhj/datras/raw/HH.parquet
-https://heima.hafro.is/~einarhj/datras/raw/HL.parquet
-https://heima.hafro.is/~einarhj/datras/raw/CA.parquet
+https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/raw-v2026.12/HH.parquet
+https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/raw-v2026.12/HL.parquet
+https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/raw-v2026.12/CA.parquet
 # Auxiliary files:
-https://heima.hafro.is/~einarhj/datras/species.parquet
+https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/tables-v2026.12/species.parquet
 ...
 # Experimentation with standardization of the HL data:
-https://heima.hafro.is/~einarhj/datras/HL_length.parquet
-https://heima.hafro.is/~einarhj/datras/HL_summary.parquet
+https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/tables-v2026.12/HL_length.parquet
+https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/tables-v2026.12/HL_summary.parquet
 ```
 
 One way to access these is just using {duckdb}/{duckdbfs}:
 
 ```{r}
-duckdbfs::open_dataset("https://heima.hafro.is/~einarhj/datras/raw/HH.parquet") |> dplyr::glimpse()
-duckdbfs::open_dataset("https://heima.hafro.is/~einarhj/datras/raw/HL.parquet") |> dplyr::glimpse()
-duckdbfs::open_dataset("https://heima.hafro.is/~einarhj/datras/raw/CA.parquet") |> dplyr::glimpse()
-duckdbfs::open_dataset("https://heima.hafro.is/~einarhj/datras/species.parquet") |> dplyr::glimpse()
-duckdbfs::open_dataset("https://heima.hafro.is/~einarhj/datras/HL_length.parquet") |> dplyr::glimpse()
-duckdbfs::open_dataset("https://heima.hafro.is/~einarhj/datras/HL_summary.parquet") |> dplyr::glimpse()
+raw <- "https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/raw-v2026.12"
+tables <- "https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/tables-v2026.12"
+duckdbfs::open_dataset(file.path(raw, "HH.parquet")) |> dplyr::glimpse()
+duckdbfs::open_dataset(file.path(raw, "HL.parquet")) |> dplyr::glimpse()
+duckdbfs::open_dataset(file.path(raw, "CA.parquet")) |> dplyr::glimpse()
+duckdbfs::open_dataset(file.path(tables, "species.parquet")) |> dplyr::glimpse()
+duckdbfs::open_dataset(file.path(tables, "HL_length.parquet")) |> dplyr::glimpse()
+duckdbfs::open_dataset(file.path(tables, "HL_summary.parquet")) |> dplyr::glimpse()
 ```
 
 ## What it looks like
