@@ -2794,3 +2794,39 @@ in 2000).
   for July's 2021-10-22); CPUEL's `Cal_DateID` is YYYYMMDD. July's script had
   parsed FL's into dates; the book's calculation-vintage figure
   (`appendix-spread-methods.qmd`) read those.
+
+## 2026-12-15 — the CPUEL and FL readers switched to `tables-v2026.12`, every batch kept
+
+The two articles, `CHECK_cpuel_multiplier.R` and the book's two chapters now
+read CPUEL and FL from the release, under ICES's names. Every calculation batch
+is kept: each comparison keys on `Cal_DateID`, so a batch's record is compared
+on its own and never added to another's. `CHECK_cpuel_multiplier.R`: 19 checks
+passed, 0 differences.
+
+**Batches overlap only on BITS.** Of the non-zero CPUEL cells (keyed on the six
+short-key fields, `AphiaID` and `LngtClas`), 2,654 of BITS's 1,365,909 sit in
+two batches, 1,348 of them with the same value; in the other seven surveys no
+non-zero cell is in two batches. Hauls with more than one batch: IE-IGFS 2,118
+of 2,600, EVHOE 2,801 of 3,853, SWC-IBTS 2,327 of 2,327, SCOROC 249 of 333,
+ROCKALL 153 of 364, BITS 137 of 17,348; none in NS-IBTS or SCOWCGFS.
+
+**SWC-IBTS's disagreement is one batch.** The batch of 2018-12-05 is hake
+(127023) alone in five surveys. Agreement of its counts with `HL_length`:
+IE-IGFS 9,246 of 9,246; SWC-IBTS 39 of 10,870; EVHOE 34 of 9,369; SCOROC 1 of
+170; ROCKALL 0 of 30. Its per-haul hake totals equal `HL_length`'s (SWC-IBTS:
+ratio 1 on every haul). Every other batch outside BITS agrees on 94.4% or more
+(SWC-IBTS 20181122: 347,416 of 347,817). By survey, counts now agree: NS-IBTS
+97.5%, BITS 83.6%, EVHOE 96.1%, IE-IGFS 99.7%, SWC-IBTS 96.9%, SCOWCGFS 96.6%,
+SCOROC 99.0%, ROCKALL 99.7%. The articles no longer call SWC-IBTS
+unexplained; C1 shows the batch table.
+
+**CPUEL's `IndividualSex` is not empty everywhere.** EVHOE 2005-2016 Q4 carries
+it on 251,061 of 802,445 EVHOE rows (M 55,270, F 57,582, U 138,209), in the
+batches of 2016-04-27 and 2018-05-07. EVHOE 2018 Q4 has none: 45,171 rows,
+batch 2019-03-05, the same count as the September web-service check. The
+articles compute the surveys and years on render.
+
+**FL repeats 739 hauls by `.id`**, each under two dates, the later always
+2026-03-31 (BTS-GSA17 102, NS-IBTS 454, SCOROC 43, SP-NORTH 60, SP-PORC 80).
+The two rows carry the same spreads; 2 of 739 differ in swept area, 4 in
+`Cal_Distance`, 105 in a flag. DYFS's 1,121 rows have no `.id`.

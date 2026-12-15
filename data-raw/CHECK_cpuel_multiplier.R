@@ -52,21 +52,28 @@ hdr  <- function(x) cat(sprintf("\n== %s %s\n", x, strrep("=", max(0, 66 - nchar
 # CPUEL is not an obus table -- Tier 2 is out of scope for dr_con() -- so it is
 # opened directly. Local build outputs are used for obus's side when present so
 # the check can run against an unpublished rebuild.
-CPUEL <- "https://heima.hafro.is/~einarhj/datras/CPUEL.parquet"
+CPUEL <- paste0("https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/",
+                "tables-v2026.12/CPUEL.parquet")
 LOCAL <- "data-raw/to_https"
 src <- function(tbl) {
   f <- file.path(LOCAL, paste0(tbl, ".parquet"))
   if (file.exists(f)) duckdbfs::open_dataset(f) else dr_con(tbl)
 }
 
-cpuel <- duckdbfs::open_dataset(CPUEL)
+# The release keeps ICES's names; renamed here to the short names this script
+# was written with. A haul can carry more than one calculation batch
+# (Cal_DateID). Every comparison keeps it as a key, so each batch's record is
+# compared on its own: none is dropped, and none is added to another.
+cpuel <- duckdbfs::open_dataset(CPUEL) |>
+  rename(aphia = AphiaID, length_mm = LngtClas, n_hour = CPUE_number_per_hour)
 flag  <- src("hl_flag")
 len   <- src("HL_length")
 hl    <- src("HL")
 
-# CPUEL's own key. It ships no Country or StNo, but the staged copy carries the
-# same eight-field `.id` obus builds, so the join is direct rather than the
-# lossy Survey:Year:Quarter:Ship:Gear:HaulNo match the raw product forces.
+# CPUEL's own key. It ships no Country or StNo, but the release copy carries the
+# eight-field `.id` obus builds wherever the six-field key names one haul, so
+# the join is direct rather than the lossy Survey:Year:Quarter:Ship:Gear:HaulNo
+# match the raw product forces.
 #
 # CPUEL is filtered to SpeciesValidity 1 and aggregated over sex and category,
 # so obus's side is reduced to match before any comparison.
@@ -79,7 +86,7 @@ cells <- function(code) {
     summarise(obus = sum(n_hour, na.rm = TRUE), .groups = "drop")
   i <- cpuel |>
     semi_join(tgt, by = c(".id", "aphia" = "Valid_Aphia")) |>
-    group_by(.id, aphia, length_mm) |>
+    group_by(.id, Cal_DateID, aphia, length_mm) |>
     summarise(cpuel = sum(n_hour, na.rm = TRUE), .groups = "drop")
   inner_join(o, i, by = c(".id", "Valid_Aphia" = "aphia", "length_mm")) |>
     filter(obus > 0, cpuel > 0) |>
@@ -259,7 +266,7 @@ base <- len |> filter(Survey == "BITS", SpeciesValidity == "1") |>
   group_by(.id, Valid_Aphia, length_mm) |>
   summarise(obus = sum(n_hour, na.rm = TRUE), .groups = "drop") |>
   inner_join(cpuel |> filter(Survey == "BITS") |>
-               group_by(.id, aphia, length_mm) |>
+               group_by(.id, Cal_DateID, aphia, length_mm) |>
                summarise(cpuel = sum(n_hour, na.rm = TRUE), .groups = "drop"),
              by = c(".id", "Valid_Aphia" = "aphia", "length_mm")) |>
   filter(obus > 0, cpuel > 0) |>
@@ -295,7 +302,7 @@ all_o <- len |> filter(Survey == "BITS", SpeciesValidity == "1") |>
   group_by(.id, Valid_Aphia, length_mm) |>
   summarise(obus = sum(n_hour, na.rm = TRUE), .groups = "drop")
 all_i <- cpuel |> filter(Survey == "BITS") |>
-  group_by(.id, aphia, length_mm) |>
+  group_by(.id, Cal_DateID, aphia, length_mm) |>
   summarise(cpuel = sum(n_hour, na.rm = TRUE), .groups = "drop")
 per_sp <- inner_join(all_o, all_i,
                      by = c(".id", "Valid_Aphia" = "aphia", "length_mm")) |>
@@ -374,7 +381,7 @@ bits_o <- len |> filter(Survey == "BITS", SpeciesValidity == "1") |>
   group_by(.id, Valid_Aphia, length_mm) |>
   summarise(obus = sum(n_hour, na.rm = TRUE), .groups = "drop")
 bits_i <- cpuel |> filter(Survey == "BITS") |>
-  group_by(.id, aphia, length_mm) |>
+  group_by(.id, Cal_DateID, aphia, length_mm) |>
   summarise(cpuel = sum(n_hour, na.rm = TRUE), .groups = "drop")
 
 # (a) obus cells with no CPUEL partner AT THAT EXACT LENGTH, on hauls CPUEL

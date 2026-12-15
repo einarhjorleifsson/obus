@@ -1561,13 +1561,16 @@ hour by haul, species and length class. [The catch-tables
 article](catch-tables.html#the-same-calculation-as-cpuel-and-where-the-numbers-differ)
 rebuilds it from the published length table and compares the two record by
 record. The same comparison, by survey, with the date each side was last
-calculated:
+calculated. CPUEL keeps ICES's column names, and a haul can carry more than one
+calculation batch (`Cal_DateID`); each batch's record is compared on its own:
 
 ```{r}
 #| code-fold: true
 #| code-summary: "The comparison, and the calculation dates"
-cpuel <- duckdbfs::open_dataset("https://heima.hafro.is/~einarhj/datras/CPUEL.parquet")
-cutoff <- cpuel |> filter(n_hour > 0) |> group_by(Survey) |>
+cpuel <- duckdbfs::open_dataset(paste0(
+  "https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/",
+  "tables-v2026.12/CPUEL.parquet"))
+cutoff <- cpuel |> filter(CPUE_number_per_hour > 0) |> group_by(Survey) |>
   summarise(cutoff = max(Year, na.rm = TRUE), .groups = "drop")
 comparable <- dr_con("HH") |>
   filter(HaulValidity == "V") |>
@@ -1581,18 +1584,18 @@ ours <- dr_con("HL_length") |>
   group_by(Survey, short_key, Gear, Valid_Aphia, length_mm) |>
   summarise(n_obus = sum(n_hour, na.rm = TRUE), .groups = "drop")
 paired <- cpuel |>
-  filter(n_hour > 0) |>
+  filter(CPUE_number_per_hour > 0) |>
   mutate(short_key = paste(Survey, Year, Quarter, Platform, Gear, HaulNumber, sep = ":")) |>
   semi_join(comparable, by = "short_key") |>
-  group_by(Survey, short_key, Valid_Aphia = aphia, length_mm) |>
-  summarise(n_cpuel = sum(n_hour, na.rm = TRUE), .groups = "drop") |>
+  group_by(Survey, short_key, Cal_DateID, Valid_Aphia = AphiaID, length_mm = LngtClas) |>
+  summarise(n_cpuel = sum(CPUE_number_per_hour, na.rm = TRUE), .groups = "drop") |>
   left_join(ours, by = c("Survey", "short_key", "Valid_Aphia", "length_mm"))
 
 calculated <- dr_con_raw("HL") |>
   group_by(Survey) |>
   summarise(archive_calculated = max(DateofCalculation, na.rm = TRUE), .groups = "drop") |>
   inner_join(cpuel |> group_by(Survey) |>
-               summarise(cpuel_calculated = max(DateofCalculation, na.rm = TRUE),
+               summarise(cpuel_calculated = max(Cal_DateID, na.rm = TRUE),
                          .groups = "drop"),
              by = "Survey")
 
@@ -1606,19 +1609,17 @@ by_survey <- paired |>
   left_join(calculated, by = "Survey") |>
   collect() |>
   mutate(counts_agree_pct = round(100 * agree / matched, 1),
+         # Cal_DateID is a number written year, month, day
+         cpuel_calculated = as.Date(as.character(cpuel_calculated), "%Y%m%d"),
          across(ends_with("_calculated"), \(x) substr(as.character(x), 1, 10))) |>
   select(Survey, cpuel_rows, counts_agree_pct, archive_calculated, cpuel_calculated) |>
   arrange(counts_agree_pct)
 by_survey
 ```
 
-```{r, include = FALSE}
-agree_of <- function(sv) by_survey$counts_agree_pct[by_survey$Survey == sv]
-calc_of  <- function(sv, col) by_survey[[col]][by_survey$Survey == sv]
-```
-
-Most surveys agree on the count in the high nineties. Two do not, and for
-different reasons.
+Every survey but BITS agrees on the count in the high nineties. Two causes of
+disagreement can be named, a gear conversion in BITS and one calculation batch
+in several surveys; the rest is not traced.
 
 **BITS: cod, and only cod, is converted to a standard gear.** Split the BITS
 comparison by species and, for cod, by the gear that caught it:
@@ -1656,8 +1657,54 @@ does not list agree. So CPUEL converts BITS cod to TVL-equivalent catches: a
 documented choice, not an error — but nothing in CPUEL's columns says it was
 made, so a CPUEL cod count is not the cod that was caught.
 
-**SWC-IBTS: two different length distributions.** One haul, one species, from
-the exchange record, from `HL_length`, and from CPUEL:
+**Hake, recalculated once: the same totals, spread over different lengths.**
+In several surveys one calculation batch holds a single species. Comparing
+each batch on its own:
+
+```{r}
+by_batch <- paired |>
+  group_by(Survey, Cal_DateID) |>
+  summarise(species = n_distinct(Valid_Aphia),
+            aphia   = min(Valid_Aphia, na.rm = TRUE),
+            matched = sum(as.integer(!is.na(n_obus)), na.rm = TRUE),
+            agree   = sum(as.integer(!is.na(n_obus) & abs(n_obus - n_cpuel) < 0.01),
+                          na.rm = TRUE),
+            .groups = "drop") |>
+  collect() |>
+  mutate(counts_agree_pct = round(100 * agree / matched, 1))
+single <- by_batch |> filter(species == 1)
+single
+others <- by_batch |> filter(species > 1, Survey != "BITS")
+```
+
+Each of them is dated `r paste(unique(single$Cal_DateID), collapse = ", ")`
+and holds hake (*Merluccius merluccius*, `r paste(unique(single$aphia), collapse = ", ")`)
+alone. In `r paste(single$Survey[single$counts_agree_pct > 90], collapse = ", ")`
+it reproduces the submitted lengths; in
+`r paste(single$Survey[single$counts_agree_pct < 50], collapse = ", ")` it agrees
+on almost none of them. The other batches outside BITS, taken together, agree
+on `r P(100 * sum(others$agree) / sum(others$matched), 1)` of their counts.
+The hake batch keeps each haul's total all the same:
+
+```{r}
+hake_hauls <- paired |>
+  filter(Valid_Aphia == 127023L, Cal_DateID %in% !!unique(single$Cal_DateID)) |>
+  group_by(Survey, short_key) |>
+  summarise(cpuel = sum(n_cpuel, na.rm = TRUE), .groups = "drop") |>
+  inner_join(ours |> filter(Valid_Aphia == 127023L) |>
+               group_by(Survey, short_key) |>
+               summarise(obus = sum(n_obus, na.rm = TRUE), .groups = "drop"),
+             by = c("Survey", "short_key")) |>
+  group_by(Survey) |>
+  summarise(hauls = n(),
+            same_total = sum(as.integer(abs(cpuel - obus) <= 0.01 * obus), na.rm = TRUE),
+            .groups = "drop") |>
+  collect()
+hake_hauls
+```
+
+One SWC-IBTS haul from that batch, from the exchange record, from
+`HL_length`, and from CPUEL:
 
 ```{r}
 swc_id <- dr_con("HH") |>
@@ -1678,40 +1725,21 @@ dr_con("HL_length") |>
   collect()
 
 cpuel |>
-  filter(.id == swc_id, aphia == 127023) |>
-  select(length_mm, n_hour) |>
-  arrange(length_mm) |>
+  filter(.id == swc_id, AphiaID == 127023) |>
+  select(Cal_DateID, LngtClas, CPUE_number_per_hour) |>
+  arrange(LngtClas) |>
   collect()
 ```
 
 A `DataType` `C` haul of 60 minutes, so the submitted numbers already are the
 hourly rate, and `HL_length` reproduces them exactly; they sum to the record's
-own `TotalNumber`. CPUEL arrives at about the same total, spread over more
-length classes in non-integer counts. Across the survey, the ratio of the two
-scatters over orders of magnitude rather than sitting on one line, so it is not
-a unit or raising error, and it narrows towards the survey's last years:
-
-```{r}
-paired |>
-  filter(Survey == "SWC-IBTS", !is.na(n_obus), n_obus > 0) |>
-  mutate(Year = as.integer(substr(short_key, 10, 13))) |>
-  group_by(Year) |>
-  summarise(pairs = n(),
-            median_cpuel_over_obus = median(n_cpuel / n_obus),
-            exact = sum(as.integer(abs(n_obus - n_cpuel) < 0.01)), .groups = "drop") |>
-  arrange(Year) |>
-  collect()
-```
-
-Nor is it a stale download. The archive's SWC-IBTS records were last calculated
-on `r calc_of("SWC-IBTS", "archive_calculated")` and CPUEL's on
-`r calc_of("SWC-IBTS", "cpuel_calculated")` — but ROCKALL has the same shape
-of gap and agrees on `r P(agree_of("ROCKALL"), 1)`, and the archive is
-re-downloaded from ICES in full at every rebuild, so there is no newer exchange
-version to fetch. (`DateofCalculation` is a per-product timestamp, not a
-per-haul fact, which is why it cannot rank two products by freshness; `{opus}`
-records that among its issues.) SWC-IBTS's two tables are, for now, simply
-different, and only ICES can say which is current.
+own `TotalNumber`. CPUEL carries the same total, spread over more length
+classes in non-integer counts, so it is not a unit or raising error. Which of
+the two distributions is current only ICES can say: the archive is
+re-downloaded from ICES in full at every rebuild, so there is no newer
+exchange version to fetch. (`DateofCalculation` is a per-product timestamp,
+not a per-haul fact, which is why it cannot rank two products by freshness;
+`{opus}` records that among its issues.)
 
 **Three properties of the product itself:**
 
@@ -1726,14 +1754,22 @@ short_key_collisions <- dr_con("HH") |>
 short_key_collisions
 
 cpuel_validity <- cpuel |>
-  filter(n_hour > 0) |>
+  filter(CPUE_number_per_hour > 0) |>
   distinct(.id) |>
   inner_join(dr_con("HH") |> select(.id, HaulValidity), by = ".id") |>
   count(HaulValidity) |>
   collect()
 cpuel_validity
 
-cpuel |> summarise(rows = n(), rows_with_a_sex = sum(as.integer(!is.na(sex)))) |> collect()
+cpuel_sex <- cpuel |>
+  group_by(Survey) |>
+  summarise(rows = n(), rows_with_a_sex = sum(as.integer(!is.na(IndividualSex))),
+            first_year = min(ifelse(is.na(IndividualSex), NA, Year), na.rm = TRUE),
+            last_year = max(ifelse(is.na(IndividualSex), NA, Year), na.rm = TRUE),
+            .groups = "drop") |>
+  collect()
+cpuel_sex
+sexed <- cpuel_sex |> filter(rows_with_a_sex > 0)
 ```
 
 - **Its haul identifier is not unique.** CPUEL keys a haul by six fields, and
@@ -1744,14 +1780,16 @@ cpuel |> summarise(rows = n(), rows_with_a_sex = sum(as.integer(!is.na(sex)))) |
 - **It keeps `r sum(cpuel_validity$n[cpuel_validity$HaulValidity == "I"])`
   hauls HH marks invalid (`I`)**, among `r N(sum(cpuel_validity$n))` with a
   catch.
-- **Its sex column is empty on every survey**, including surveys that sex much
-  of their catch. This is ICES's product, not the copy read here: asked
+- **Its sex column is empty almost everywhere**, including surveys that sex
+  much of their catch. Only `r paste(sprintf("%s %d-%d", sexed$Survey,
+  sexed$first_year, sexed$last_year), collapse = ", ")` carries one. This is
+  ICES's product, not the copy read here: asked
   directly through the DATRAS web service in September 2026, CPUEL for EVHOE
   2018 quarter 4 returned 45,171 records with no sex, the XML carrying
   `<Sex>-9</Sex>` on every one, while the haul records for the same survey
   carry a sex on 2,618 of 24,965. On a sole haul submitted as separate female
   and male rows at each length, CPUEL returns one row per length with the two
-  summed. A `group_by(sex)` on CPUEL runs without complaint and says nothing.
+  summed. A `group_by(IndividualSex)` on CPUEL runs without complaint and says nothing.
   The check needs the web service, so it is not re-run here:
 
 ```{r, eval = FALSE}
@@ -1763,11 +1801,12 @@ c(cpuel_rows = nrow(ices_cpuel), cpuel_sexed = sum(!is.na(ices_cpuel$Sex)),
 
 **Does it move a product?** A CPUEL-based cod series for BITS is a
 gear-standardised series, whether or not the user meant it to be one; a
-CPUEL-based SWC-IBTS length distribution is not the one submitted; and any
-analysis by sex cannot be built on CPUEL at all.
+CPUEL-based hake length distribution in those surveys is not the one
+submitted, though its totals are; and an
+analysis by sex cannot be built on CPUEL outside those few years.
 
-**For ICES.** Why do SWC-IBTS's CPUEL length distributions differ from its
-exchange records, and which is current? Could CPUEL mark a gear-converted
+**For ICES.** What did the hake recalculation of December 2018 change in the
+length distributions, and is it the current one? Could CPUEL mark a gear-converted
 value as converted? And should it carry the eight-field haul key, drop invalid
 hauls, and either fill its sex column or drop it?
 
@@ -1779,7 +1818,9 @@ ICES from published rules [@ices2022wksae]. Some calculated spreads are
 negative, and carry straight through into a negative swept area:
 
 ```{r}
-fl <- duckdbfs::open_dataset("https://heima.hafro.is/~einarhj/datras/FL.parquet")
+fl <- duckdbfs::open_dataset(paste0(
+  "https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/",
+  "tables-v2026.12/FL.parquet"))
 fl |>
   summarise(negative_wing  = sum(as.integer(Cal_WingSpread < 0), na.rm = TRUE),
             negative_door  = sum(as.integer(Cal_DoorSpread < 0), na.rm = TRUE),
@@ -1801,8 +1842,8 @@ doors on every haul it applies to. The refit and its arithmetic check are in
 datrasdoodle2's appendix on spread methods.
 
 **Does it move a product?** Every swept area built on a calculated spread. In
-that appendix's comparison, published calculated door spreads sit at about 57%
-of the same rules evaluated in natural log.
+that appendix's comparison, published calculated door spreads sit at about
+half the value of the same rules evaluated in natural log.
 
 **For ICES.** In which base were the WKSAE rules fitted, per stratum? Can the
 rule table write the base explicitly, and the pipeline refuse a negative

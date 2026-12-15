@@ -135,10 +135,21 @@ x <- dr_con("HL") |> filter(!is.na(LengthCode), LengthCode != "-9") |>
 M$surveys <- x$n; M$surveys_lc_multi <- x$multi
 
 # Part II: CPUEL's coverage and zeros, and how heavily surveys sex their catch.
-cpuel <- duckdbfs::open_dataset("https://heima.hafro.is/~einarhj/datras/CPUEL.parquet")
+cpuel <- duckdbfs::open_dataset(paste0(
+  "https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/",
+  "tables-v2026.12/CPUEL.parquet"))
 M$cpuel_surveys <- cpuel |> distinct(Survey) |> count() |> pull(n)
-x <- cpuel |> summarise(rows = n(), zero = sum(as.integer(n_hour == 0), na.rm = TRUE)) |> collect()
+x <- cpuel |>
+  summarise(rows = n(), zero = sum(as.integer(CPUE_number_per_hour == 0), na.rm = TRUE)) |>
+  collect()
 M$cpuel_rows <- x$rows; M$cpuel_zero <- x$zero
+# Surveys whose CPUEL carries a sex at all.
+M$cpuel_sexed <- cpuel |> filter(!is.na(IndividualSex)) |> distinct(Survey) |> pull(Survey)
+# Surveys where two calculation batches of one haul hold the same non-zero cell.
+M$cpuel_overlap <- cpuel |> filter(CPUE_number_per_hour > 0) |>
+  distinct(Survey, Year, Quarter, Platform, Gear, HaulNumber, AphiaID, LngtClas, Cal_DateID) |>
+  count(Survey, Year, Quarter, Platform, Gear, HaulNumber, AphiaID, LngtClas) |>
+  filter(n > 1) |> distinct(Survey) |> pull(Survey)
 M$sexed <- dr_con("HL_length") |> group_by(Survey) |>
   summarise(rows = n(), sexed = sum(as.integer(SpeciesSex %in% c("F", "M", "B")), na.rm = TRUE),
             .groups = "drop") |>
@@ -613,7 +624,9 @@ computed centrally so that nobody has to raise a sub-sample again.
 It covers **`r M$cpuel_surveys` of the archive's `r M$surveys` surveys**:
 
 ```{r}
-cpuel <- duckdbfs::open_dataset("https://heima.hafro.is/~einarhj/datras/CPUEL.parquet")
+cpuel <- duckdbfs::open_dataset(paste0(
+  "https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/",
+  "tables-v2026.12/CPUEL.parquet"))
 cpuel |> distinct(Survey) |> count() |> collect()
 
 dr_con("HH") |> distinct(Survey) |> count() |> collect()
@@ -630,12 +643,15 @@ Take every CPUEL record with a real catch and ask whether `HL_length` has the
 same haul, species and length, and if so whether the count agrees. CPUEL
 identifies a haul by six fields, not eight, so hauls whose six fields are
 ambiguous are left out, as are hauls HH marks non-valid and years after the
-last one CPUEL computed for each survey:
+last one CPUEL computed for each survey. CPUEL also keeps ICES's column names
+(`AphiaID`, `LngtClas` in millimetres, `CPUE_number_per_hour`), and can hold
+more than one calculation batch (`Cal_DateID`) for a haul; each batch's record
+is compared on its own, so none is dropped and none is added to another:
 
 ```{r}
 #| code-fold: true
 #| code-summary: "The comparison, all surveys at once"
-cutoff <- cpuel |> filter(n_hour > 0) |> group_by(Survey) |>
+cutoff <- cpuel |> filter(CPUE_number_per_hour > 0) |> group_by(Survey) |>
   summarise(cutoff = max(Year, na.rm = TRUE), .groups = "drop")
 comparable <- dr_con("HH") |>
   filter(HaulValidity == "V") |>
@@ -649,11 +665,11 @@ ours <- dr_con("HL_length") |>
   group_by(Survey, short_key, Valid_Aphia, length_mm) |>
   summarise(n_obus = sum(n_hour, na.rm = TRUE), .groups = "drop")
 agreement <- cpuel |>
-  filter(n_hour > 0) |>
+  filter(CPUE_number_per_hour > 0) |>
   mutate(short_key = paste(Survey, Year, Quarter, Platform, Gear, HaulNumber, sep = ":")) |>
   semi_join(comparable, by = "short_key") |>
-  group_by(Survey, short_key, Valid_Aphia = aphia, length_mm) |>
-  summarise(n_cpuel = sum(n_hour, na.rm = TRUE), .groups = "drop") |>
+  group_by(Survey, short_key, Cal_DateID, Valid_Aphia = AphiaID, length_mm = LngtClas) |>
+  summarise(n_cpuel = sum(CPUE_number_per_hour, na.rm = TRUE), .groups = "drop") |>
   left_join(ours, by = c("Survey", "short_key", "Valid_Aphia", "length_mm")) |>
   group_by(Survey) |>
   summarise(cpuel_rows = n(),
@@ -670,8 +686,7 @@ agreement
 
 ```{r, include = FALSE}
 A <- colSums(agreement[, c("cpuel_rows", "matched", "agree")])
-six <- agreement |> filter(!Survey %in% c("BITS", "SWC-IBTS"))
-swc <- agreement |> filter(Survey == "SWC-IBTS")
+rest <- agreement |> filter(Survey != "BITS")
 ```
 
 Across `r N(A[["cpuel_rows"]])` comparable records,
@@ -682,17 +697,21 @@ have no `HL_length` partner and
 `r N(A[["matched"]] - A[["agree"]])` counts. For two tables that should be the
 same calculation, that is not a rounding residual.
 
-Some of it is understood. The two files are independent downloads with their
-own calculation vintages, so a haul revised on one side and not the other will
-differ, and the comparison cannot separate that from a real disagreement. On
+Some of it is understood. The two are separate products with their own
+calculation dates, so a haul recalculated for one and not the other will
+differ, and the comparison cannot separate that from a real disagreement. A
+haul's calculation batches overlap only on `r paste(M$cpuel_overlap, collapse = ", ")`;
+elsewhere each batch adds species or lengths the others lack, and where two
+batches give one record different values, at most one of them can agree. On
 BITS, CPUEL converts cod, and only cod, to the survey's standard trawl
 [@ices2014bitsconversion]: every other species agrees, and cod agrees on TVL
 and on no other gear — a choice a generalised product would have to make
-deliberately rather than inherit. Set BITS and SWC-IBTS aside and counts agree on
-`r P(100 * sum(six$agree) / sum(six$matched), 1)` for the remaining
-`r nrow(six)` surveys. **SWC-IBTS is unexplained, and remains so**: it agrees
-on `r N(swc$agree)` of `r N(swc$matched)` matched counts. Both are taken apart
-in [DATRAS data issues](data-issues.html#cpuel) (C1).
+deliberately rather than inherit. Set BITS aside and counts agree on
+`r P(100 * sum(rest$agree) / sum(rest$matched), 1)` for the remaining
+`r nrow(rest)` surveys. One batch accounts for most of SWC-IBTS's residual and
+part of EVHOE's: a recalculation of hake alone, dated December 2018, which
+keeps each haul's total but spreads it over different lengths. Both are taken
+apart in [DATRAS data issues](data-issues.html#cpuel) (C1).
 
 So: the same calculation, demonstrably; the same numbers, not yet. Closing
 that gap is work neither this article nor the package has finished, and a
@@ -703,7 +722,8 @@ comparison looks like on a single survey-quarter.
 
 **Two further differences are by design, not residual.**
 
-- **Sex.** CPUEL carries `sex` as `NA` on every survey. `HL_length` keeps
+- **Sex.** CPUEL's `IndividualSex` is empty on every survey but
+  `r paste(M$cpuel_sexed, collapse = ", ")`. `HL_length` keeps
   `SpeciesSex` wherever it was recorded, and some surveys sex much of what
   they measure — `r P(M$sexed$pct[1])` of `r M$sexed$Survey[1]`'s length
   records are female, male or berried, `r P(M$sexed$pct[2])` of
@@ -1155,7 +1175,8 @@ where it matters.
 
 The clearest way to see that these are the same table is to build one from the
 other. CPUEL's payload is numbers per hour by haul, species and length class —
-`.id`, `aphia`, `length_mm`, `n_hour` — with `sex` empty throughout.
+`.id`, `AphiaID`, `LngtClas` and `CPUE_number_per_hour`, under ICES's names —
+with `IndividualSex` empty on almost every survey.
 `HL_length` is finer than that in three ways it keeps on purpose (sex,
 development stage and length measurement type), so CPUEL is one aggregation
 away:
@@ -1171,8 +1192,8 @@ Set that against ICES's own file for the same hauls:
 
 ```{r}
 cpuel_q <- cpuel |>
-  filter(Survey == "NS-IBTS", Year == 2023, Quarter == 1, n_hour > 0) |>
-  select(.id, Valid_Aphia = aphia, length_mm, cpuel = n_hour)
+  filter(Survey == "NS-IBTS", Year == 2023, Quarter == 1, CPUE_number_per_hour > 0) |>
+  select(.id, Valid_Aphia = AphiaID, length_mm = LngtClas, cpuel = CPUE_number_per_hour)
 cpuel_cells <- cpuel_q |> count() |> pull(n)
 
 cmp <- cpuel_like |>
@@ -1198,9 +1219,9 @@ cpuel_like |>
 ```
 
 The causes of the residual are named, though not quantified: nothing in it has
-been traced to the arithmetic. The two files are independent downloads with
-their own calculation vintages, so a haul revised on one side and not the
-other differs, and this comparison cannot tell that apart from a genuine
+been traced to the arithmetic. The two are separate products with their own
+calculation dates, so a haul recalculated for one and not the other differs,
+and this comparison cannot tell that apart from a genuine
 disagreement. On BITS, CPUEL also converts cod to the standard trawl, which a
 generalised product would have to decide about explicitly rather than inherit.
 
