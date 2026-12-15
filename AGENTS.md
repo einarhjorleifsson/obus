@@ -1,6 +1,6 @@
 # obus — DATRAS access layer for R
 
-**Status (2026-10-06):** version 2026.10. All ten published tables are live,
+**Status (2026-12-15):** version 2026.12. All ten published tables are live,
 `R CMD check` is clean and the tests pass. Open work is in `TODO.md`. Dated
 history — measurements, and how things were found — is in `DEVLOG.md`, and
 earlier versions of this file are in git.
