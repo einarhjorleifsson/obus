@@ -16,3 +16,5 @@
 ^NS-IBTS$
 ^Rplots\.pdf$
 ^README\.html$
+^pkgdown$
+^\.github$

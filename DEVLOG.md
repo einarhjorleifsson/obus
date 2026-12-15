@@ -2830,3 +2830,23 @@ articles compute the surveys and years on render.
 2026-03-31 (BTS-GSA17 102, NS-IBTS 454, SCOROC 43, SP-NORTH 60, SP-PORC 80).
 The two rows carry the same spreads; 2 of 739 differ in swept area, 4 in
 `Cal_Distance`, 105 in a flag. DYFS's 1,121 rows have no `.id`.
+
+## 2026-12-15 -- data-issues moves to the book; the site goes on GitHub Pages
+
+**data-issues is no longer an obus article.** It is a register about DATRAS,
+written for the providers, survey groups and Data Centre, not documentation of
+the package, so it moved to datrasdoodle2 as an appendix (`data-issues.qmd`),
+from main's committed version. The catch-tables article's links to it were
+removed rather than repointed, since the book has no public address and none
+of them carried the article's argument; two places name the register in plain
+text. The data-issues drafts on the `check-functions` branch are ported to the
+book's appendix when that branch is merged.
+
+**catch-tables gains a CPUE example**: the NS-IBTS quarter 1 GOV hauls from
+1984, `dr_add_catch()` for cod, haddock, whiting and herring, and
+`stat_summary(fun.data = mean_cl_boot)` by year. About 20 s against the live
+tables.
+
+**The pkgdown site** is built by a GitHub Action on every push to `main` and
+served from `gh-pages` at https://einarhjorleifsson.github.io/obus/.
+
