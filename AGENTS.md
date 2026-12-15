@@ -197,6 +197,14 @@ plain tibble, and the last draws it. Each rule that can be checked is a test in
   total — `n_totalnumber` and `n_totalnumber_hour` (as submitted), `n_haul`
   (from the length frequencies) — and does not reconcile them (see "The catch
   tables").
+- **Checks report, never repair.** A `dr_check_*()` verb returns one row per
+  tested unit, failed or not (`check`, the unit's key, `Survey`, `Year`,
+  `Quarter`, `Country`, `observed`, `threshold`, `pass`), so a share has its
+  denominator; `pass` is `NA` where the check does not apply.
+  `dr_summarise_checks()` gives tested, failed and share by any grouping, and
+  `autoplot()` draws it. A check whose unit is a haul or a haul and species takes
+  the hauls as `data`, as the summaries do, and reads its other tables from
+  `dr_con()`.
 - `dr_add_length_tl()` and `dr_hl_collapse()` stay exported: the book and the
   catch-tables article use them.
 - `dr_con()` caches its handles, so repeated calls are fast; the first call in a
@@ -236,7 +244,7 @@ plain tibble, and the last draws it. Each rule that can be checked is a test in
   source of settled fact. Left out on purpose, and reintroduced only when
   something real needs them: `dr_settypes()`/`dr_translate()`,
   `dr_HL_standardised()`, `dr_add_record_type()`, `dr_add_starttime()`, the areas
-  and shapes lookups, the `dr_check_*` family, and the swept-area family
+  and shapes lookups, and the swept-area family
   (`obus_retired/R/dr_swept_area.R`), which waits on a choice of method
   (`TODO.md`). A name from those lists describes retired code, not something
   callable.
@@ -544,6 +552,11 @@ reference index in `_pkgdown.yml`; this is the map, not a second copy of it.
   testable on synthetic tables.
 - `dr_length_weight.R`, `dr_resolve.R` — length-weight, and the shared cascade
   primitive (eager and lazy).
+- `dr_check.R` — the checks behind the data-issues article and their summary.
+  Their codes, kinds and what they affect are in `inst/check_code.csv`, which
+  takes `hl_flag_code.csv`'s columns and adds `family`, `unit` and `entry` (the
+  article's anchor); a check that emits a code the table does not document is
+  an error. The plan for the rest is `PLAN-check-functions.md`.
 - `dr_get_datras.R` — the adapter to {DATRAS}; a pure reshape split from the
   fetch so it is testable offline.
 - `deprecated.R` — the old names, which warn and delegate to internal copies.

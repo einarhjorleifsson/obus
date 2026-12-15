@@ -43,5 +43,8 @@ utils::globalVariables(c(
   "n_hauls", "n_present", "n_known", "total", "total2", "p", "lower", "upper",
   "cpue", ".wilson", ".var", ".z", ".half",
   # autoplot
-  "length_cm", "n_hour"
+  "length_cm", "n_hour",
+  # checks and their summary
+  "check", "observed", "threshold", "pass", ".has_end", "HaulLatitude", "HaulLongitude",
+  "n_tested", "n_failed", "share", "median_observed"
 ))

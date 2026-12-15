@@ -14,8 +14,8 @@ ggplot2::autoplot
 #' Draw a summary
 #'
 #' Draws the result of [dr_summarise_hauls()], [dr_summarise_occurrence()],
-#' [dr_summarise_cpue()] or [dr_summarise_length()] as a ggplot, which you can
-#' add to as usual.
+#' [dr_summarise_cpue()], [dr_summarise_length()] or [dr_summarise_checks()]
+#' as a ggplot, which you can add to as usual.
 #'
 #' @details
 #' The summary remembers the columns it was grouped by, in the order you wrote
@@ -39,7 +39,9 @@ ggplot2::autoplot
 #' compare. A tile rests on however many hauls it holds, which the summary
 #' reports in `n_hauls` if you want to filter on it. For
 #' [dr_summarise_length()] the x-axis is the length class and the first
-#' grouping column is the colour.
+#' grouping column is the colour. For [dr_summarise_checks()] the statistic is
+#' the share that failed, each check is a panel, and a group where nothing was
+#' tested is left blank.
 #'
 #' @param object A summary from one of the `dr_summarise_*()` functions.
 #' @param ... Not used.
@@ -76,6 +78,8 @@ autoplot.dr_summary <- function(object, ...,
     cli::cli_abort("This summary has lost its attributes; rebuild it with a {.code dr_summarise_*()} function.")
   }
 
+  if (stat == "checks") return(.dr_autoplot_checks(object, by, top))
+
   panels_species <- "latin" %in% names(object) && length(unique(object$latin)) > 1L
 
   if (all(c("cell_lon", "cell_lat") %in% by)) {
@@ -100,7 +104,8 @@ autoplot.dr_summary <- function(object, ...,
          hauls      = list(col = "n_hauls", label = "hauls"),
          occurrence = list(col = "p", label = "probability\nof capture"),
          cpue       = list(col = "cpue", label = "numbers\nper hour"),
-         length     = list(col = "n_hour", label = "numbers per hour\nper haul"))
+         length     = list(col = "n_hour", label = "numbers per hour\nper haul"),
+         checks     = list(col = "share", label = "share\nfailed"))
 }
 
 .dr_facets <- function(vars) {
@@ -248,4 +253,28 @@ autoplot.dr_summary <- function(object, ...,
   p + ggplot2::labs(x = "length (cm), lower end of the class",
                     y = gsub("\n", " ", v$label)) +
     .dr_facets(facets) + ggplot2::theme_bw()
+}
+
+# One panel per check: the share that failed, by the grouping columns as the
+# other summaries draw them. A group where nothing was tested has no share and
+# no mark; a share of zero is drawn.
+.dr_autoplot_checks <- function(object, by, top) {
+  object <- object[!is.na(object$share), , drop = FALSE]
+  cells <- c("cell_lon", "cell_lat")
+  if (all(cells %in% by)) {
+    return(.dr_autoplot_map(object, "checks", c(setdiff(by, cells), "check"),
+                            FALSE, top))
+  }
+  if (length(by) == 0L) {
+    return(ggplot2::ggplot(object, ggplot2::aes(.data$share, .data$check)) +
+             ggplot2::geom_col(fill = "grey35") +
+             ggplot2::labs(x = "share failed", y = NULL) +
+             ggplot2::theme_bw())
+  }
+  p <- if (length(by) == 1L) {
+    .dr_plot_x(object, "checks", by[[1]])
+  } else {
+    .dr_plot_tile(object, "checks", by[[1]], by[[2]])
+  }
+  p + .dr_facets(c(if (length(by) > 2L) by[-(1:2)], "check")) + ggplot2::theme_bw()
 }

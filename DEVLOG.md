@@ -2830,3 +2830,35 @@ articles compute the surveys and years on render.
 2026-03-31 (BTS-GSA17 102, NS-IBTS 454, SCOROC 43, SP-NORTH 60, SP-PORC 80).
 The two rows carry the same spreads; 2 of 739 differ in swept area, 4 in
 `Cal_Distance`, 105 in a flag. DYFS's 1,121 rows have no `.id`.
+
+## 2026-12-15 — check functions, phase 1: positions and weights
+
+`PLAN-check-functions.md` phase 1, on the branch `check-functions`:
+`dr_check_positions()`, `dr_check_weights()`, `dr_summarise_checks()` and its
+`autoplot()`, with the codes in `inst/check_code.csv`. B6 and B7 of the
+data-issues article call them.
+
+**B6 reproduced.** 1,460,614 haul-species tested by the old route
+(`dr_compare_length_weight(flag = TRUE)` joined to HH) and the new; the
+quartiles and 95th percentile are identical, as are all 1,717
+survey-country-quarter-years with at least five records (records equal; median
+ratios within 6.7e-16), the 278 above threefold, and the 45-row run table. The
+comparison now stays in DuckDB until it is summarised: 4 s against 58 s.
+`dr_compare_length_weight()` shares the comparison (`.dr_lw_compare()`) and
+returns what it did.
+
+**B7 reproduced, one denominator changed on purpose.** Totals identical:
+151,426 hauls, 31,038 with no end position, 2,780 copied. `POS_END_COPIED`
+does not test a haul that has an end position but no shoot position, which the
+old query counted as not copied: 23 hauls (IE 1, GB-SCT 17 — SWC-IBTS 16,
+SCOWCGFS 1 — PT 5). No rounded percentage in the article moves. SUHH has no end
+position on any of its 329 hauls; the old sum returned `NA` there (SQL's `NULL`
+over an all-`NA` group), the summary returns 0 tested and a share of `NA`. The
+table's rows tied at 0% now come out sorted by country rather than in
+DuckDB's order.
+
+**The two checks the plan takes from `{DATRASextra}`, measured before adding
+them:** wing spread larger than door spread on 1 of 41,918 hauls that report
+both (NS-IBTS, NO); hauls with no length records in a whole survey, country,
+year and quarter in 2 of 2,129 such cells (DYFS NL, NS-IDPS NO; 52 hauls), and
+in 1 survey-year-quarter (NS-IDPS 2012 Q1, one haul).

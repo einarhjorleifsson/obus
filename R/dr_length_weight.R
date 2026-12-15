@@ -480,25 +480,7 @@ dr_compare_length_weight <- function(len, smry, lw = NULL, tol = 0.25,
     if (!inherits(len, "tbl_lazy")) lw <- dplyr::collect(lw)
   }
 
-  modelled <- len |>
-    dplyr::select(.id, Valid_Aphia, length_cm, accuracy, n_haul) |>
-    dr_add_length_mid() |>
-    dr_add_predicted_weight(lw) |>
-    dplyr::group_by(.id, Valid_Aphia) |>
-    dplyr::summarise(w_modelled = sum(w_haul_pred, na.rm = TRUE),
-                     .groups = "drop")
-
-  # Collapse the summary to the comparison grain, carrying the row count so the
-  # SpeciesValidity-split groups can be set aside rather than silently summed.
-  measured <- smry |>
-    dplyr::group_by(.id, Valid_Aphia) |>
-    dplyr::summarise(w_measured = sum(w_haul, na.rm = TRUE),
-                     n_rows = dplyr::n(), .groups = "drop")
-
-  cmp <- dplyr::inner_join(modelled, measured, by = c(".id", "Valid_Aphia")) |>
-    dplyr::filter(w_measured > 0, w_modelled > 0)
-
-  cmp <- .dr_maybe_collect(cmp)
+  cmp <- .dr_maybe_collect(.dr_lw_compare(len, smry, lw))
 
   n_ambiguous <- sum(cmp$n_rows > 1L, na.rm = TRUE)
   cmp <- cmp[cmp$n_rows == 1L, , drop = FALSE]
@@ -523,6 +505,31 @@ dr_compare_length_weight <- function(len, smry, lw = NULL, tol = 0.25,
     tol                  = tol,
     n_ambiguous_excluded = as.integer(n_ambiguous)
   )
+}
+
+# The two weights of a haul and species, side by side: modelled from the
+# lengths, reported in the summary. Lazy in, lazy out. `n_rows` is the number
+# of summary rows behind `w_measured`; more than one is a SpeciesValidity split,
+# whose totals often repeat rather than partition, so callers set it aside.
+# Shared by dr_compare_length_weight() and dr_check_weights().
+.dr_lw_compare <- function(len, smry, lw) {
+  modelled <- len |>
+    dplyr::select(.id, Valid_Aphia, length_cm, accuracy, n_haul) |>
+    dr_add_length_mid() |>
+    dr_add_predicted_weight(lw) |>
+    dplyr::group_by(.id, Valid_Aphia) |>
+    dplyr::summarise(w_modelled = sum(w_haul_pred, na.rm = TRUE),
+                     .groups = "drop")
+
+  # Collapse the summary to the comparison grain, carrying the row count so the
+  # SpeciesValidity-split groups can be set aside rather than silently summed.
+  measured <- smry |>
+    dplyr::group_by(.id, Valid_Aphia) |>
+    dplyr::summarise(w_measured = sum(w_haul, na.rm = TRUE),
+                     n_rows = dplyr::n(), .groups = "drop")
+
+  dplyr::inner_join(modelled, measured, by = c(".id", "Valid_Aphia")) |>
+    dplyr::filter(w_measured > 0, w_modelled > 0)
 }
 
 
