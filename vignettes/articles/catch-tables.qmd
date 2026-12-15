@@ -278,8 +278,8 @@ That is not a DATRAS eccentricity. It is the textbook case of what Wickham
 different things being counted — in one table, and the consequence is exactly
 the one the format's users keep meeting: **a column you must not add up.** Add `TotalNumber` down a
 species' length rows and you count the same catch once for every length class
-it happened to be measured in. Every repeated-value trap in [DATRAS data issues](data-issues.html) comes
-back to this one thing.
+it happened to be measured in. Every repeated-value trap in DATRAS comes back
+to this one thing.
 
 **The three tallies are not merely stacked — they can come apart.** Under
 pseudo-category sampling the sub-sample really is finer than the catch: the
@@ -314,9 +314,7 @@ description, and one kind of row to write them all on.
 
 That is why ICES's own sum `TotalNumber = SubsampledNumber ×
 SubsamplingFactor` cannot hold under `P`: its three terms do not all describe
-the same thing. [Pseudo category
-sampling](data-issues.html#totalnumber-across-categories) therefore needs treating on its own
-rather than in a sentence.
+the same thing.
 
 Two further properties compound it:
 
@@ -463,8 +461,8 @@ everybody else's way of working too — most of which is irrelevant to them, and
 therefore most of which they have little reason to understand well. The parts
 they never use are the parts they are most likely to fill in wrongly.
 
-This is worth stating plainly, because the register in [DATRAS data issues](data-issues.html) could otherwise
-read as a list of other people's mistakes. It is better read as the cost of one
+This is worth stating plainly, because a list of DATRAS's data issues could
+otherwise read as a list of other people's mistakes. It is better read as the cost of one
 row shape serving every sampling practice in the community at once.
 
 Length units run the other way and are worse for it: **`r M$surveys_lc_multi`
@@ -505,8 +503,8 @@ carried: `n_measured`. How much of a length distribution was measured rather
 than raised is a question asked *about a catch*, at the level of the catch, which
 is why it belongs here and the factor does not. What genuinely disappears is
 `SubsampleWeight`, and with it the only candidate cross-check the weight path
-has — that is a real loss rather than a tidy-up, and it is [an open
-question](data-issues.html#what-remains-open) rather than a settled one.
+has — that is a real loss rather than a tidy-up, and an open question rather
+than a settled one.
 
 # Part II. The two tables
 
@@ -711,7 +709,8 @@ deliberately rather than inherit. Set BITS aside and counts agree on
 `r nrow(rest)` surveys. One batch accounts for most of SWC-IBTS's residual and
 part of EVHOE's: a recalculation of hake alone, dated December 2018, which
 keeps each haul's total but spreads it over different lengths. Both are taken
-apart in [DATRAS data issues](data-issues.html#cpuel) (C1).
+apart in entry C1 of the *DATRAS data issues* register, an appendix of the
+datrasdoodle2 book.
 
 So: the same calculation, demonstrably; the same numbers, not yet. Closing
 that gap is work neither this article nor the package has finished, and a
@@ -812,9 +811,8 @@ dr_con("HL_summary") |>
 
 467.82 against 467.824. The reported total and the raised length frequencies
 agree here to four thousandths of a fish, which is simply what happens when a
-raising factor that is not a whole number is applied to whole fish. [Two
-routes to a catch total](data-issues.html#two-routes-to-a-catch-total) is about the hauls
-where they do not agree.
+raising factor that is not a whole number is applied to whole fish. They do
+not always agree, and where they part, the gap is a finding about the data.
 
 
 ## Which table for which job
@@ -869,7 +867,6 @@ one](#why-two-tables-and-not-one) measures how much that matters.
 Both tables are published as parquet files and read on demand: ask for one
 survey, year or species and only those rows are fetched, so you can look at a
 single haul without downloading the archive.
-
 
 ## A CPUE index in a handful of lines {#a-cpue-index}
 
@@ -1087,11 +1084,10 @@ records at one `length_mm` measured to 1 cm and to 5 cm are different bins.
 `{DATRAS}`'s `addSpectrum()` collapses a mixed `LengthCode` to the coarsest with
 only a warning; this errors and names the group. It does not reproduce
 `HL_summary`: that table's totals come from the submitted `TotalNumber`, which
-is a different quantity, as [two routes to a catch
-total](data-issues.html#two-routes-to-a-catch-total) sets out.
+is a different quantity.
 
-That choice has one measurable cost, in [duplicated length
-series](data-issues.html#duplicated-length-series).
+That choice has one measurable cost: a length series submitted twice under two
+`LengthType` codes is kept as two counts.
 
 ## Why `HL_summary` is not split by sex
 
@@ -1105,9 +1101,7 @@ whole archive — never repeats one placeholder value across a species' sex rows
 `r P(M$sex_per_sex_pct)` of the time the total genuinely varies from sex to
 sex, and `r P(M$sex_repeated_pct)` of the time one species-level figure has
 simply been written onto every sex row. Per-sex arithmetic can tell those two apart, and `{obus}`
-does exactly that — the measurement, and what the package does about it, are in
-[one `TotalNumber` written across several sex
-rows](data-issues.html#totalnumber-across-sex-rows).
+does exactly that.
 
 `SpeciesCategoryWeight` has no comparable check, and its
 repeats-versus-varies pattern tracks `TotalNumber`'s only about half the time.
@@ -1156,9 +1150,7 @@ dr_con("HL_length") |>
 ```
 
 `{DATRAS}` assumes 1 in exactly these rows and so reports a number; `{obus}`
-does not, because ICES makes the field mandatory. That is a choice, argued in
-[a mandatory `SubsamplingFactor` that is
-absent](data-issues.html#subsamplingfactor-absent), not an error.
+does not, because ICES makes the field mandatory. That is a choice, not an error.
 
 The tables are faithful, but they are **not lossless**. Nearly every row in
 `HL_length` comes from exactly one submitted HL row. About one row in
@@ -1197,7 +1189,8 @@ the format does not allow. They touch `r P(M$flagged_pct, 1)` of
 `HL_summary`'s records, and each has a rule in the code that builds the two
 tables. They are written up separately, one entry each, with a real record, its
 reach, what the tables do with it, and the question that would settle it, in
-[DATRAS data issues](data-issues.html), because the people who can act on them
+the *DATRAS data issues* register, an appendix of the datrasdoodle2 book,
+because the people who can act on them
 are the institutes that submit and the ICES Data Centre rather than the
 analysts who use the tables.
 
