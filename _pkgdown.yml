@@ -2,6 +2,8 @@
 # (pkgdown: "Quarto articles require Bootstrap 5"), and vignettes/articles/
 # catch-tables.qmd is a Quarto article because it needs hover citations,
 # which rmarkdown's html_document cannot provide.
+url: https://einarhjorleifsson.github.io/obus/
+
 template:
   bootstrap: 5
 

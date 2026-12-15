@@ -871,6 +871,60 @@ survey, year or species and only those rows are fetched, so you can look at a
 single haul without downloading the archive.
 
 
+## A CPUE index in a handful of lines {#a-cpue-index}
+
+The point of doing the bookkeeping once is that what comes after it is short.
+Four decades of first-quarter catch rates in the North Sea, for four species,
+with an interval on every year, is a filter on the hauls, one join and a plot:
+
+```{r}
+#| fig-width: 8
+#| fig-height: 5
+hauls <- dr_con("HH") |>
+  filter(Survey == "NS-IBTS", Quarter == 1, Gear == "GOV",
+         Year >= 1984, HaulValidity == "V")
+
+catch <- hauls |>
+  dr_add_catch(c("Gadus morhua", "Melanogrammus aeglefinus",
+                 "Merlangius merlangus", "Clupea harengus")) |>
+  collect()
+
+catch |>
+  ggplot(aes(Year, n_totalnumber_hour)) +
+  stat_summary(fun.data = mean_cl_boot, size = 0.2) +
+  expand_limits(y = 0) +
+  facet_wrap(~ latin, scales = "free_y") +
+  labs(x = NULL, y = "Numbers per hour")
+```
+
+What each step contributes:
+
+- **The hauls decide what counts as a zero.** Every haul passed to
+  `dr_add_catch()` counts, including those that caught none of the four: it
+  reads `HL_summary`, crosses the hauls with the species asked for, writes a
+  zero where there is no record, and takes a total repeated across record
+  types once. Only the result comes into memory, one row per haul and species.
+- **`stat_summary()` is the index.** For each year it takes the mean over
+  hauls and a bootstrap interval around it (`mean_cl_boot`, which needs
+  `{Hmisc}`). A bootstrap, because catch per haul is mostly zeros and a few
+  very large hauls, and the bootstrap asks the data how variable the mean is
+  instead of assuming a shape. A haul whose rate is unknown is left out, with
+  a warning, rather than counted as nothing.
+- **Nothing in the chunk knows the format.** No raising factor, no
+  `LengthCode`, no `DataType`: those were settled when the tables were built,
+  the same way for every survey, so the same lines run on any survey by
+  changing the filter.
+
+`n_totalnumber_hour` is the submitted total per hour. The same rate from the
+length frequencies is `n_haul` divided by the haul's duration in hours; for
+fish the two barely differ, for invertebrates they can differ a lot, which is
+why both are carried. The package also has
+the calculation as a verb, `dr_summarise_cpue(hauls, species, Year) |>
+autoplot()`, which averages in the database and gives a normal-approximation
+interval. Either way this is a mean over hauls, not a stratified index; a
+stratified index computed by `{DATRAS}` on these tables is in [existing
+analyses run on them unchanged](#existing-analyses-run-on-them-unchanged).
+
 ## Why two tables and not one
 
 The structural answer is [above](#what-is-wrong-with-hl): HL holds two
