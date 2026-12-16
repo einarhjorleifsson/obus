@@ -2862,3 +2862,89 @@ them:** wing spread larger than door spread on 1 of 41,918 hauls that report
 both (NS-IBTS, NO); hauls with no length records in a whole survey, country,
 year and quarter in 2 of 2,129 such cells (DYFS NL, NS-IDPS NO; 52 hauls), and
 in 1 survey-year-quarter (NS-IDPS 2012 Q1, one haul).
+
+## 2026-12-16 — a zero only where a rate could be measured
+
+The question came from a dashboard that pre-computes `dr_summarise_cpue()`:
+which hauls count? `dr_summarise_cpue()`'s documentation said a haul with a
+missing or non-positive `HaulDuration` was left out of the mean. `.dr_catch()`
+did that only where the species was caught (the record's hourly rate is `NA`).
+Where it was absent, every measure became 0 whatever the duration, so such a
+haul entered the mean exactly when it caught nothing.
+
+**Where it bites (tables-v2026.12).** 270 hauls have `HaulDuration` missing
+or <= 0. 229 are BITS, all `HaulValidity` N and `DataType` C (199 at 0, 30
+missing), none with a catch record. The rest are Can-Mar 17, NS-IBTS 10,
+SP-PORC 4, DYFS 3, SP-ARSA 3, and one each in NIGFS, NSSS, PT-IBTS and
+SP-NORTH, all `I` except one NS-IBTS `A`. 37 of the 270 are not C.
+
+**Dropping the 229 would have raised every species' BITS CPUE by the same
+factor**, the hauls over the hauls with a known duration, because none of them
+has a catch record. The largest change is 7.5% (2020 Q4, 23 of 307 V or N
+hauls), then 6.0% (2021 Q4) and 5.9% (2005 Q4), mostly under 3%, and none
+before 2004 Q4. That is too small to make or reverse a cod trend, whose Q4
+CPUE halves between 2017 and 2018. All N stations against V only lower BITS cod
+CPUE by up to 12% (2011 Q4), median 3%.
+
+**Duration was the wrong switch.** ICES's variance-estimation workshop report:
+where oxygen deficiency is shown, the haul need not be made, but "zero catch
+must be added to DATRAS", marked N. The BITS index calculation steps include
+"valid and non-oxygen haul data". Recorded durations of N stations follow the
+country, not the tow: SE 30 min (313 stations), LV often 5 min (123), PL, RU
+and DK mostly 0 or blank. Only 7 of 873 N stations carry any catch record.
+Excluding by duration would have kept some countries' N stations and dropped
+others'.
+
+**What was done.** An absent species gets what `HL_summary` would give a
+caught one on that haul: 0 where the measure is defined, `NA` where it is not.
+Rates need C or a positive duration; C per-haul figures need a positive
+duration; `n_haul` needs R, P or S, or C with a duration. The test checks the
+absent-species values against `dr_hl_summary()` on a one-fish record for every
+`DataType` × duration. `DataType` and `HaulDuration` are read from HH by `.id`
+(injectable as `hh`), not required in `data`. The book's OSPAR script passes
+`.id, Survey, Gear, Quarter, Year` only. `dr_summarise_length()` gets the same
+rule by `HL_length`'s own definition of `n_hour` (C, or R, P and S with a
+positive duration), with `n_hauls` unchanged and the mean over the hauls with a
+defined rate.
+
+**Verified against the committed code.** V or N hauls: cod CPUE by survey, year
+and quarter identical; cod and plaice numbers at length identical. All hauls:
+18 cod CPUE survey-year-quarters move, by at most 2.1% (Can-Mar, DYFS, NIGFS,
+NS-IBTS, SP-PORC). 40 length survey-year-quarters move, by at most 7.0% (BITS,
+Can-Mar, DYFS, FR-CGFS, NIGFS, NS-IBTS, SP-PORC). Occurrence identical. 77
+hauls leave the length denominator, all `I` but one NS-IBTS `A`; the 40 with
+`DataType` -9 are why it is more than the 37 for CPUE. Lazy and in memory agree
+on the synthetic cases and on BITS 2018 on.
+
+**Left open: a missing `SubsamplingFactor` in `dr_summarise_length()`.** On V
+or N hauls with a defined rate, 12,964 haul-species have every `HL_length`
+`n_hour` `NA` (Can-Mar 12,953, NS-IBTS 11), all from a missing factor (23,713
+raw rows, every one `NA`). `dr_summarise_length()` counts them as zero at every
+length, while `dr_summarise_cpue()` uses their `TotalNumber` rate, defined for
+all but 11. For cod they are up to 9.2% of a Can-Mar survey-year-quarter's
+hauls (1981 Q1, 11 of 119).
+
+### Later the same day: the missing factor, closed
+
+`dr_summarise_length()` now leaves a haul out of a species' mean when the
+species was caught there but none of its lengths has a rate. That is the
+length-route form of the rule `dr_summarise_cpue()` already applies to a record
+with no value. A length class seen only on such hauls has no known fish and no
+row; `n_hauls` is unchanged. Against the version just before, on V or N hauls,
+for cod, plaice and haddock: 79 species-survey-year-quarters rise, by 0.3% to
+10.2%, all Can-Mar cod and haddock (39 each) and one NS-IBTS plaice. The
+largest is Can-Mar cod 1981 Q1 and haddock 1980 Q3. 16 length rows go, nothing
+else moves, and lazy and in memory agree on Can-Mar 1980–1985.
+
+**Both length changes against the committed code** (cod, plaice and haddock,
+numbers at length by survey, year and quarter; `n_hauls` unchanged throughout):
+- **V or N hauls:** only the missing-factor rule moves anything. 79
+  species-survey-year-quarters in 42 survey-year-quarters, all Can-Mar (cod
+  39, up 1.0% to 10.2%; haddock 39, up 0.5% to 9.9%) but one NS-IBTS plaice
+  (0.3%). 16 Can-Mar length rows go. The largest are cod 1981 Q1 (10.2%),
+  haddock 1980 Q3 (9.9%) and cod 1993 Q3 (8.6%).
+- **All hauls:** 175 species-survey-year-quarters in 81 survey-year-quarters.
+  Can-Mar rises by up to 10.7% (cod 1981 Q1). Elsewhere, apart from that
+  NS-IBTS plaice, it is the duration rule that moves BITS, DYFS, EVHOE,
+  FR-CGFS, NIGFS, NS-IBTS and SP-PORC, by at most 7.6% (FR-CGFS 2017 Q4), all
+  through hauls flagged `I` or `A`.

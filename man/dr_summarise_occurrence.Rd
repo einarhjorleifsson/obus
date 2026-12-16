@@ -30,6 +30,12 @@ did not catch the species counts in the denominator (see
 \details{
 The interval is Wilson's, which behaves at shares near 0 and 1 and at small
 numbers of hauls where the usual normal interval does not.
+
+Whether a species was caught needs no haul duration, so every haul in
+\code{data} counts, whatever its \code{HaulDuration}. BITS's no-oxygen stations
+(\code{HaulValidity} N) are recorded as zero catches, towed or not, and count as
+hauls without the species, as in ICES's BITS index. Filter \code{data} on
+\code{HaulValidity} to leave them out.
 }
 \examples{
 \dontrun{

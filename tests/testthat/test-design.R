@@ -76,7 +76,7 @@ test_that("required arguments have no default, optional ones do, and nothing use
 
 test_that("plots and summaries return what the docs promise", {
   expect_true("dr_summary" %in% class(.dr_occurrence(
-    .dr_catch(hauls(), species(), source = catch_source()), Year, conf = 0.95)))
+    .dr_catch(hauls(), species(), source = catch_source(), hh = hh_source()), Year, conf = 0.95)))
 })
 
 test_that("nothing exported is a plotting function with cosmetic arguments", {

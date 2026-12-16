@@ -192,7 +192,21 @@ plain tibble, and the last draws it. Each rule that can be checked is a test in
 - **Zeros:** `dr_add_catch(zeros = "hauls")` is literal (every haul passed in);
   `"reported"` is ICES's product rule (the species reported in that survey, year
   and quarter; DATRAS FAQ). The species list is always the caller's explicit
-  argument; obus never guesses what was looked for.
+  argument; obus never guesses what was looked for. An absent species is a
+  zero only where the same measure is defined for a caught one, by the catch
+  tables' own rules, and `NA` elsewhere: a rate needs `DataType` C or a positive
+  `HaulDuration`, a C haul's per-haul figure needs a positive duration. Both are
+  read from HH by `.id`, so the haul table passed in may be pared down. Whether
+  a haul enters a mean is therefore decided by the haul, never by its catch;
+  otherwise a haul with an unknown duration enters only when it caught nothing.
+  `dr_summarise_cpue()` and `dr_summarise_length()` leave such hauls out of the
+  mean and keep them in `n_hauls`. A haul that caught the species but whose
+  value is unknown (a record with no value, or lengths whose
+  `SubsamplingFactor` was never submitted) likewise leaves that species' mean
+  rather than counting as zero. Occurrence needs no duration and counts every
+  haul. BITS's no-oxygen stations (`HaulValidity` N) are zero catches by ICES's
+  design, towed or not, and count as zeros, as in ICES's BITS index; the caller
+  filters on `HaulValidity`.
 - **`dr_add_catch()` reads `HL_summary`.** It carries both routes to a haul
   total — `n_totalnumber` and `n_totalnumber_hour` (as submitted), `n_haul`
   (from the length frequencies) — and does not reconcile them (see "The catch

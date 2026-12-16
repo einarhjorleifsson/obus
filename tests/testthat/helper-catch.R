@@ -12,6 +12,13 @@ hauls <- function() {
   )
 }
 
+# HH's DataType and HaulDuration for those hauls, which .dr_catch() reads by
+# .id: ordinary hauls, on which every measure is defined.
+hh_source <- function() {
+  data.frame(.id = paste0("h", 1:6), DataType = "R", HaulDuration = 30L,
+             stringsAsFactors = FALSE)
+}
+
 species <- function() {
   data.frame(Valid_Aphia = c(1L, 2L), latin = c("Alpha alpha", "Beta beta"),
              stringsAsFactors = FALSE)

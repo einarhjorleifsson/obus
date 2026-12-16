@@ -30,8 +30,18 @@ The interval is the normal approximation, \code{cpue +- z * se}, floored at
 zero. Catch per haul is skewed, so it is a rough guide at few hauls and for
 a rare species, where it is wide and its lower end is often zero; it is
 computed from counts and sums so that lazy and in-memory input agree
-exactly. A haul whose hourly rate is unknown (a missing or non-positive
-haul duration) is left out of the mean, not counted as zero.
+exactly.
+
+\strong{Which hauls enter the mean.} A haul enters if its hourly rate is
+defined, and that is decided by the haul, never by its catch: it needs a
+positive \code{HaulDuration}, or \code{DataType} C, which reports the rate itself
+(see \code{\link[=dr_add_catch]{dr_add_catch()}}). Any other haul with a missing or non-positive
+duration is left out whether or not it caught the species; \code{n_hauls} still
+counts it.
+
+BITS's no-oxygen stations (\code{HaulValidity} N) are recorded as zero catches,
+towed or not, and count as zeros, as in ICES's BITS index. Filter \code{data} on
+\code{HaulValidity} to leave them out.
 }
 \examples{
 \dontrun{

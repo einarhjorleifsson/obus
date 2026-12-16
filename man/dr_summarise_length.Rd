@@ -17,7 +17,8 @@ in memory. Usually \code{dr_con("HH")}, optionally filtered.}
 }
 \value{
 A tibble with the grouping columns, \code{latin}, \code{length_cm}, \code{n_hauls}
-(the hauls in the group) and \code{n_hour} (mean number per hour per haul).
+(the hauls in the group, including any left out of the mean) and
+\code{n_hour} (mean number per hour per haul).
 }
 \description{
 For each group and length class, the mean number per hour among the hauls
@@ -31,6 +32,17 @@ bar drawn at it starts where the class starts. Surveys that record finer
 classes (half centimetres, millimetres) are merged to whole centimetres, so
 they can be compared. Length classes with no fish in a group have no
 row. Numbers come from \code{\link[=dr_hl_length]{dr_hl_length()}}'s published table, \code{HL_length}.
+
+\strong{Which hauls enter the mean.} A haul enters if a rate at length is
+defined on it, and that is decided by the haul, never by its catch:
+\code{DataType} C reports the rate itself, and R, P and S give one with a
+positive \code{HaulDuration}. Any other haul is left out whether or not it
+caught the species; \code{n_hauls} still counts it. A haul that caught the
+species but has no rate at any of its lengths (a \code{SubsamplingFactor} never
+submitted) is unknown for that species, not zero, and is left out of that
+species' mean, as a record with no value is in \code{\link[=dr_summarise_cpue]{dr_summarise_cpue()}}.
+BITS's no-oxygen stations (\code{HaulValidity} N) count as zeros, as in
+\code{\link[=dr_summarise_cpue]{dr_summarise_cpue()}}.
 }
 \examples{
 \dontrun{

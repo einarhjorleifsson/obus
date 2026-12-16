@@ -38,9 +38,10 @@ utils::globalVariables(c(
   "StandardSpeciesCode", "LngtCode", "LngtClas", "AreaCode",
   # dr_add_catch(), dr_add_cell(), the summaries
   ".seen", ".reported", "present", "ShootLongitude", "ShootLatitude",
+  ".DataType", ".HaulDuration", ".is_c", ".dur_ok", ".rate_ok", ".total_ok", ".length_ok",
   "cell_lon", "cell_lat",
   # summaries
-  "n_hauls", "n_present", "n_known", "total", "total2", "p", "lower", "upper",
+  "n_hauls", "n_present", "n_known", "n_unknown", ".n_rated", "total", "total2", "p", "lower", "upper",
   "cpue", ".wilson", ".var", ".z", ".half",
   # autoplot
   "length_cm", "n_hour",

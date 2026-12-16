@@ -3,7 +3,7 @@
 # tested, so nothing here needs the server.
 
 out <- function(zeros = "hauls") {
-  .dr_catch(hauls(), species(), zeros, source = catch_source()) |>
+  .dr_catch(hauls(), species(), zeros, source = catch_source(), hh = hh_source()) |>
     dplyr::arrange(.id, latin)
 }
 
@@ -76,7 +76,7 @@ test_that("a submitted total repeated across validity records is taken once", {
     expect_equal(h("h3")$n_haul, 6)
   }
 
-  check(.dr_catch(hauls(), species(), source = repeated_source()))
+  check(.dr_catch(hauls(), species(), source = repeated_source(), hh = hh_source()))
 
   skip_if_not_installed("duckdb")
   skip_if_not_installed("DBI")
@@ -84,7 +84,8 @@ test_that("a submitted total repeated across validity records is taken once", {
   withr::defer(DBI::dbDisconnect(con, shutdown = TRUE))
   lz <- .dr_catch(dplyr::copy_to(con, hauls(), "hauls"),
                   dplyr::copy_to(con, species(), "species"),
-                  source = dplyr::copy_to(con, repeated_source(), "catch"))
+                  source = dplyr::copy_to(con, repeated_source(), "catch"),
+                  hh = dplyr::copy_to(con, hh_source(), "hh"))
   check(dplyr::collect(lz))
 })
 
@@ -94,6 +95,55 @@ test_that("a record whose value is missing stays missing, it is not a zero", {
   expect_true(h2$present)
   expect_true(is.na(h2$n_totalnumber))
   expect_true(is.na(h2$w_hour))
+})
+
+# Every DataType and kind of HaulDuration DATRAS holds, sentinel and missing
+# included. Which measures are defined on each is read from dr_hl_summary() on
+# one fish, not restated here, so the two cannot drift apart.
+haul_grid <- function() {
+  g <- expand.grid(DataType = c("R", "C", "P", "S", "-9", NA),
+                   HaulDuration = c(30, 0, -5, NA), stringsAsFactors = FALSE)
+  data.frame(.id = sprintf("g%02d", seq_len(nrow(g))), Survey = "S", Year = 2000L,
+             Quarter = 1L, g, HaulValidity = "V", stringsAsFactors = FALSE)
+}
+
+test_that("an absent species is a zero exactly where a caught one would have a value", {
+  hh <- haul_grid()
+  one_fish <- data.frame(
+    .id = hh$.id, Valid_Aphia = 1L, NumberAtLength = 1, LengthClass = 100,
+    LengthCode = "1", LengthType = "1", SubsamplingFactor = 1,
+    SpeciesSex = NA_character_, SpeciesValidity = 1L, DevelopmentStage = NA_character_,
+    TotalNumber = 1, SpeciesCategoryWeight = 1, SpeciesCategory = 1,
+    stringsAsFactors = FALSE)
+  sp <- data.frame(Valid_Aphia = 1L, latin = "Alpha alpha", species = "Alpha alpha",
+                   rank = "Species")
+  caught <- dr_hl_summary(hh, one_fish, species = sp) |>
+    dplyr::arrange(.id) |>
+    as.data.frame()
+
+  check <- function(absent) {
+    absent <- as.data.frame(dplyr::arrange(absent, .id))
+    expect_false(any(absent$present))
+    for (m in .DR_CATCH_MEASURES) {
+      expect_equal(is.na(absent[[m]]), is.na(caught[[m]]), info = m)
+      expect_true(all(absent[[m]] == 0, na.rm = TRUE), info = m)
+    }
+  }
+
+  # the species has no record anywhere
+  nothing <- catch_source()[0, ]
+  check(.dr_catch(hh[, c(".id", "Year")], species()[1, ], source = nothing,
+                  hh = hh))
+
+  skip_if_not_installed("duckdb")
+  skip_if_not_installed("DBI")
+  con <- DBI::dbConnect(duckdb::duckdb())
+  withr::defer(DBI::dbDisconnect(con, shutdown = TRUE))
+  lz <- .dr_catch(dplyr::copy_to(con, hh[, c(".id", "Year")], "hauls"),
+                  dplyr::copy_to(con, species()[1, ], "species"),
+                  source = dplyr::copy_to(con, nothing, "catch"),
+                  hh = dplyr::copy_to(con, hh, "hh"))
+  check(dplyr::collect(lz))
 })
 
 test_that("zeros = 'reported' adds a zero only where the species was reported", {
@@ -115,7 +165,8 @@ test_that("lazy and in-memory hauls give the same table", {
 
   lz <- .dr_catch(dplyr::copy_to(con, hauls(), "hauls"),
                   dplyr::copy_to(con, species(), "species"), "hauls",
-                  source = dplyr::copy_to(con, catch_source(), "catch"))
+                  source = dplyr::copy_to(con, catch_source(), "catch"),
+                  hh = dplyr::copy_to(con, hh_source(), "hh"))
   expect_s3_class(lz, "tbl_lazy")
 
   key <- function(d) dplyr::arrange(as.data.frame(d), .id, latin)
@@ -123,7 +174,8 @@ test_that("lazy and in-memory hauls give the same table", {
 
   lz_rep <- .dr_catch(dplyr::copy_to(con, hauls(), "hauls2"),
                       dplyr::copy_to(con, species(), "species2"), "reported",
-                      source = dplyr::copy_to(con, catch_source(), "catch2"))
+                      source = dplyr::copy_to(con, catch_source(), "catch2"),
+                      hh = dplyr::copy_to(con, hh_source(), "hh2"))
   expect_equal(key(dplyr::collect(lz_rep)), key(out("reported")), ignore_attr = TRUE)
 })
 
