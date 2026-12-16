@@ -67,8 +67,8 @@ catch |>
 `HL_length` has the numbers per hour in each length class. Sum them by
 year and length, then divide by the number of hauls in that year.
 Dividing by all hauls, not only those with haddock, keeps the zeros in
-the mean. One panel per year, stacked, shows each year class as a peak
-that moves to the right as the fish grow.
+the mean. One panel per year, stacked, lets you follow the peaks from
+year to year.
 
 ``` r
 
@@ -85,8 +85,7 @@ lf |>
   left_join(n_hauls, by = "Year") |>
   ggplot(aes(length_cm, n / hauls)) +
   geom_col() +
-  facet_wrap(~ Year, ncol = 1, strip.position = "right",
-             scales = "free_y") +
+  facet_wrap(~ Year, ncol = 1, strip.position = "right") +
   coord_cartesian(xlim = c(10, 50)) +
   labs(x = "Length (cm)", y = "Numbers per hour")
 ```
@@ -95,12 +94,16 @@ lf |>
 
 [`floor()`](https://rdrr.io/r/base/Round.html) puts every fish in a
 whole-centimetre class; some countries measure haddock to the half
-centimetre. Each panel has its own scale, so that weak year classes show
-too.
+centimetre.
 [`coord_cartesian()`](https://ggplot2.tidyverse.org/reference/coord_cartesian.html)
 leaves out the odd very small or very large fish without dropping them
-from the data. The tall peak near 18 cm in 2020 is one year class at age
-one; a year later it is near 26 cm.
+from the data.
+
+A peak that moves to the right from one year to the next may be one year
+class growing, but peaks of different ages can merge. Here the peak near
+18 cm in 2020 is one-year-olds, and a year later the same fish make the
+peak near 26 cm. Older fish overlap in length, so the peaks above 30 cm
+in 2025 and 2026 hold several year classes.
 
 ## Numbers and weight at length
 
