@@ -528,11 +528,11 @@ cpuel_like <- dr_con("HL_length") |>
   summarise(n_hour = sum(n_hour, na.rm = TRUE), .groups = "drop")
 cpuel_like |> head(3) |> collect()
 #> # A tibble: 3 × 4
-#>   .id                                 Valid_Aphia length_mm    n_hour
-#>   <chr>                                     <int>     <int>     <dbl>
-#> 1 NS-IBTS:2023:1:NO:58G2:GOV:60049:49      126425       120  3.157895
-#> 2 NS-IBTS:2023:1:NO:58G2:GOV:60016:16      126716       150  4       
-#> 3 NS-IBTS:2023:1:NO:58G2:GOV:60017:17      126437       350 44.42
+#>   .id                                 Valid_Aphia length_mm n_hour
+#>   <chr>                                     <int>     <int>  <dbl>
+#> 1 NS-IBTS:2023:1:NO:58G2:GOV:60005:5       126438       330 19.028
+#> 2 NS-IBTS:2023:1:NO:58G2:GOV:60005:5       126441       420 12    
+#> 3 NS-IBTS:2023:1:NO:58G2:GOV:60014:14      140270       100  6
 ```
 
 The comparison below takes every non-zero CPUEL record and looks for the

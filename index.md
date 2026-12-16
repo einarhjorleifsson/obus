@@ -14,6 +14,10 @@ from the same download:
   ICES’s new field names and a data dictionary in each file.
 - `tables-v2026.12`: what {obus} builds from them.
 
+The tables release is under development: until the first stable release,
+a file in it may be replaced in place, and each replacement is listed in
+the release notes. The raw release is never replaced.
+
 | Release | File | What it holds |
 |----|----|----|
 | raw | `HH`, `HL`, `CA`, `LT` | haul, length, age and litter records |
