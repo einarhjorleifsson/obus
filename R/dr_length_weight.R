@@ -12,9 +12,10 @@
 # and dr_compare_length_weight(), all exported -- plus the internal producers
 # that data-raw/DATASET_length_weight.R uses to BUILD the coefficient table:
 # .dr_lw_fit_ca() (fit from obus's own CA data), .dr_lw_from_estimate()
-# (FishBase, finfish) and .dr_lw_consensus()/.dr_lw_from_sealifebase()
-# (SeaLifeBase, invertebrates). The cascade itself is assembled in that build
-# script, not here.
+# (FishBase, finfish), .dr_lw_from_group_estimate() (FishBase pooled over a
+# genus or family, for finfish codes above species) and
+# .dr_lw_consensus()/.dr_lw_from_sealifebase() (SeaLifeBase, invertebrates).
+# The cascade itself is assembled in that build script, not here.
 #
 # Ported from obus_retired 2026-09-02; `aphia` becomes `Valid_Aphia` throughout,
 # the two lookups move from bundled .rda objects to dr_con() parquet tables, and
@@ -123,6 +124,42 @@
 }
 
 
+# Internal: pool FishBase estimate()s over a target's genus- or family-mates.
+#
+# A finfish code above species rank (Syngnathus, Syngnathidae, Rajidae) has no
+# estimate of its own, and the finfish constant a = 0.01, b = 3 describes a
+# fusiform fish: on an elongate group it is far too heavy (the pipefish codes
+# came out about twenty times the reported weight, while their own species'
+# estimates came out right). So the build first pools the estimates of every
+# FishBase species in the target's genus, then its family, and reduces them to
+# one (a, b) with .dr_lw_consensus() -- the same pooling the SeaLifeBase genus
+# and family tiers use. The constant stays as the floor for what this misses.
+#
+# est:       data.frame with columns Species, a, b (rfishbase::estimate output).
+# group_map: data.frame with columns name (a member species) and Valid_Aphia
+#            (the target it pools into); one row per member and target.
+.dr_lw_from_group_estimate <- function(est, group_map, b_range = c(2, 4)) {
+  empty <- data.frame(Valid_Aphia = integer(0), a = numeric(0), b = numeric(0))
+
+  ok <- !is.na(est$a) & !is.na(est$b) &
+    est$a > 0 & est$b >= b_range[1] & est$b <= b_range[2]
+  est <- est[ok, c("Species", "a", "b"), drop = FALSE]
+  est <- est[!duplicated(est$Species), , drop = FALSE]
+
+  m <- merge(group_map, est, by.x = "name", by.y = "Species")
+  if (nrow(m) == 0L) return(empty)
+
+  parts <- split(m, m$Valid_Aphia)
+  out <- lapply(names(parts), function(k) {
+    cons <- .dr_lw_consensus(parts[[k]][, c("a", "b")])
+    if (is.null(cons)) return(NULL)
+    data.frame(Valid_Aphia = as.integer(k), a = cons$a, b = cons$b)
+  })
+  res <- do.call(rbind, out)
+  if (is.null(res)) empty else res[order(res$Valid_Aphia), , drop = FALSE]
+}
+
+
 # Internal: reduce several length-weight studies to one (a, b) by consensus.
 #
 # a and b are jointly fitted and strongly correlated, so averaging them
@@ -154,7 +191,8 @@
 # records, with two invertebrate-specific concerns the fish path does not have:
 #
 #   1. Records are DIMENSION-specific. `Type` is a mantle length, a carapace
-#      length or width, a shell length -- not total length. Only records whose
+#      length or width, a shell length, or a total length, and one species may
+#      have records on several. Only records whose
 #      Type matches the dimension DATRAS measures for that target are kept
 #      (name_map's `dim` column, resolved by the caller). A species measured
 #      only on a non-matching dimension is left unresolved rather than filled

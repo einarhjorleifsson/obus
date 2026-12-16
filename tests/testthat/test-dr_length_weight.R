@@ -91,6 +91,58 @@ test_that("implausible or missing FishBase coefficients are filtered out", {
   expect_equal(.dr_lw_from_estimate(est, map)$Valid_Aphia, 1L)
 })
 
+# ---- .dr_lw_from_group_estimate() -------------------------------------------
+
+test_that("a genus code pools its members' estimates into one row", {
+  est <- data.frame(Species = c("Syngnathus acus", "Syngnathus typhle",
+                                "Syngnathus rostellatus", "Gadus morhua"),
+                    a = c(0.00024, 0.00025, 0.00023, 0.0089),
+                    b = c(3.2, 3.2, 3.2, 3.04))
+  map <- data.frame(name = c("Syngnathus acus", "Syngnathus typhle",
+                             "Syngnathus rostellatus"),
+                    Valid_Aphia = 126227L)
+
+  out <- .dr_lw_from_group_estimate(est, map)
+
+  expect_equal(nrow(out), 1L)
+  expect_identical(names(out), c("Valid_Aphia", "a", "b"))
+  expect_equal(out$a, 0.00024, tolerance = 1e-8)   # shared b: the middle curve
+  expect_equal(out$b, 3.2, tolerance = 1e-8)
+})
+
+test_that("one member may pool into several targets, each kept apart", {
+  est <- data.frame(Species = c("A x", "A y", "B z"),
+                    a = c(0.01, 0.02, 0.005), b = c(3, 3, 3))
+  map <- data.frame(name = c("A x", "A y", "A x", "A y", "B z"),
+                    Valid_Aphia = c(1L, 1L, 2L, 2L, 2L))   # 2 = the family
+
+  out <- .dr_lw_from_group_estimate(est, map)
+
+  expect_equal(out$Valid_Aphia, c(1L, 2L))
+  expect_equal(out$a[out$Valid_Aphia == 2L], 0.01, tolerance = 1e-8)  # median of 3
+})
+
+test_that("implausible member estimates are dropped before pooling", {
+  est <- data.frame(Species = c("A x", "A y", "A z"),
+                    a = c(0.01, NA, 0.5), b = c(3, 3, 7))
+  map <- data.frame(name = c("A x", "A y", "A z"), Valid_Aphia = 1L)
+
+  out <- .dr_lw_from_group_estimate(est, map)
+
+  expect_equal(out$a, 0.01)
+  expect_equal(out$b, 3)
+})
+
+test_that("a group with no usable member is a zero-row tier, not an error", {
+  est <- data.frame(Species = "Other species", a = 0.01, b = 3)
+  map <- data.frame(name = "A x", Valid_Aphia = 1L)
+
+  out <- .dr_lw_from_group_estimate(est, map)
+
+  expect_equal(nrow(out), 0L)
+  expect_identical(names(out), c("Valid_Aphia", "a", "b"))
+})
+
 # ---- .dr_lw_consensus() -----------------------------------------------------
 
 test_that("one study passes straight through", {
