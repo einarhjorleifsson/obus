@@ -68,9 +68,12 @@ dr_n <- function(x) dplyr::pull(dplyr::count(x), n)
 #' Print the command that publishes built tables to their release.
 #'
 #' Nothing here uploads: the build stays local until someone runs these.
+#' `--clobber` replaces a file already in the release, which the development
+#' phase allows for tables files (AGENTS.md, "Scope and the releases"). Drop it
+#' when the first stable release is cut and a refresh becomes a new pair.
 dr_publish_hint <- function(tables) {
   for (tb in tables) {
-    message(sprintf("  gh release upload tables-%s data-raw/to_https/%s.parquet --repo einarhjorleifsson/mimisbrunnur",
+    message(sprintf("  gh release upload tables-%s data-raw/to_https/%s.parquet --clobber --repo einarhjorleifsson/mimisbrunnur",
                     DR_VERSION, tb))
   }
 }

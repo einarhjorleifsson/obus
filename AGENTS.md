@@ -1,7 +1,9 @@
 # obus — DATRAS access layer for R
 
 **Status (2026-12-15):** version 2026.12. All ten published tables are live,
-`R CMD check` is clean and the tests pass. Open work is in `TODO.md`. Dated
+`R CMD check` is clean and the tests pass. The releases are in their
+development phase: a tables file may still be replaced in place (see "Scope
+and the releases"). Open work is in `TODO.md`. Dated
 history — measurements, and how things were found — is in `DEVLOG.md`, and
 earlier versions of this file are in git.
 
@@ -210,12 +212,23 @@ plain tibble, and the last draws it. Each rule that can be checked is a test in
 
 - **The data are published as GitHub releases of
   `einarhjorleifsson/mimisbrunnur`**, a repository with no code: a pair per
-  build, `raw-v<version>` (opus's archive and its rendered dictionary) and
-  `tables-v<version>` (obus's ten tables), built from the same download. A
-  refresh is a new pair, never an overwrite, so an analysis pinned to a release
-  stays reproducible. opus's `OP_WEB` and obus's `DR_WEB` name the pair, so a
-  data refresh is also a package update. The upload commands are printed by the
-  build scripts (`dr_publish_hint()`); nothing uploads on its own.
+  download, `raw-v<version>` (opus's archive and its rendered dictionary) and
+  `tables-v<version>` (obus's ten tables), built from the same download. opus's
+  `OP_WEB` and obus's `DR_WEB` name the pair, so a new pair is also a package
+  update. The upload commands are printed by the build scripts
+  (`dr_publish_hint()`); nothing uploads on its own.
+- **Until the first stable release, a tables file may be replaced in place.**
+  obus is in development and used only by its development team, and fixes to
+  the build are expected to come often; a new pair for each would be
+  bookkeeping, not protection. So a fix to a build script is published by
+  rebuilding the affected files and replacing them in the current `tables-v`
+  release. Every replacement is recorded where a reader of the data will meet
+  it: a dated line in the release notes (which file, what changed, why), the
+  matching `DEVLOG.md` entry, and word to the team. A new download from DATRAS
+  is still a new pair. The window closes at the first stable release, cut when
+  a result has to be cited or pinned, or a user outside the team starts. From
+  then on a refresh is a new pair, never an overwrite, so an analysis pinned to
+  a release stays reproducible.
 - `dr_con_raw()` serves `HH`, `HL`, `CA`, `LT`; `dr_con()` the ten tables above.
   `LT` is served raw only: it is litter data, unrelated to the catch tables.
 - `HH`, `HL` and `CA` exist under both connections and differ only by `.id`;
@@ -509,7 +522,9 @@ a merge.
 Every raw file opus writes is self-describing (`datras:dict`, `provenance`,
 `sentinels`, `coverage`, `known_issues` blocks in the footer, which `op_dict()`
 and the other opus readers take out of the file); none of obus's published files
-is. The decision:
+is. While a published file can still be replaced in place, this metadata is also
+what lets a file say which build produced it; without it a replacement is
+visible only in the release notes. The decision:
 1. **The format and the writer belong to opus.** If obus invented its own keys or
    JSON shapes, `op_dict()` would stop working on half the published files. opus
    should export the writer, or at least the block schema.
