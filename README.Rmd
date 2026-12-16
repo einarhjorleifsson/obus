@@ -3,112 +3,127 @@ output: github_document
 ---
 
 ```{r, include = FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE,
-                      # Figures must live under man/figures/ -- pkgdown reads
-                      # images only from there and from vignettes/, so a figure
-                      # written to the github_document default of
-                      # README_files/figure-gfm/ renders on GitHub but is
-                      # missing from the package website.
-                      fig.path = "man/figures/README-")
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE)
 # Pin duckdb's extension/secret home so it does not announce the location on
 # every connection; duckdbfs re-opens a connection per exit finalizer, and those
 # messages escape message = FALSE.
-options(duckdb.home = "~/.duckdb")
+options(duckdb.home = "~/.duckdb", width = 100)
 ```
 
 # obus
-
 
 <!-- badges: start -->
 [![Lifecycle: experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
 <!-- badges: end -->
 
+{obus} is an experimental R package for the ICES DATRAS trawl-survey data.
+Some of it may later move to a more official package.
 
-{obus} is a temporary experimental package used to explore various DATRAS data connections and wrapper functions to make life a little easier for the ordinary user. Some of that may be taken up in a more official package. Or possibly not. So far {obus} does actually very little, but hopefully well.
+## The data
 
-The package code resides on [GitHub](https://github.com/einarhjorleifsson/obus).
+The data are parquet files, published as two releases of
+[mimisbrunnur](https://github.com/einarhjorleifsson/mimisbrunnur), built
+from the same download:
 
-For purists, one regrets to inform that the functionality of {obus} rests on a quite substantial number of dependencies (see [DESCRIPTION](https://raw.githubusercontent.com/einarhjorleifsson/obus/refs/heads/main/DESCRIPTION) for the full list). Some of them may possibly be trimmed, but never all.
+- `raw-v2026.12`: the DATRAS exchange tables as
+  [{opus}](https://github.com/einarhjorleifsson/opus) stores them, with ICES's
+  new field names and a data dictionary in each file.
+- `tables-v2026.12`: what {obus} builds from them.
 
-Access to the parquet datafiles is, however, independent of {obus} and, for that matter, of any software platform used. The data are published as releases of [mimisbrunnur](https://github.com/einarhjorleifsson/mimisbrunnur), two per build: `raw-v<version>` holds the exchange tables as opus stages them (with the new header lingo and the data dictionary in each file's footer), and `tables-v<version>` holds what {obus} builds from them. The pair {obus} currently reads is:
+| Release | File | What it holds |
+|---|---|---|
+| raw | `HH`, `HL`, `CA`, `LT` | haul, length, age and litter records |
+| raw | `datras-data-dict.html` | the data dictionary |
+| tables | `HH`, `HL`, `CA` | the raw tables plus a haul key, `.id` |
+| tables | `HL_length` | numbers at length, per haul and species |
+| tables | `HL_summary` | totals per haul and species |
+| tables | `species` | species names, from WoRMS |
+| tables | `length_weight` | length–weight coefficients per species |
+| tables | `length_type_conversion` | factors between length types |
+| tables | `hl_flag`, `hl_flag_code` | HL records with issue codes, and what each code means |
+| tables | `CPUEL`, `FL` | ICES's CPUE-per-length and FlexFile products, as ICES serves them, plus `.id` |
+
+A file's address is the release address plus the file name, for example:
 
 ```
-# The exchange files:
 https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/raw-v2026.12/HH.parquet
-https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/raw-v2026.12/HL.parquet
-https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/raw-v2026.12/CA.parquet
-# Auxiliary files:
-https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/tables-v2026.12/species.parquet
-...
-# Experimentation with standardization of the HL data:
-https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/tables-v2026.12/HL_length.parquet
 https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/tables-v2026.12/HL_summary.parquet
 ```
 
-One way to access these is just using {duckdb}/{duckdbfs}:
+A new build is a new pair of releases. A release is never changed, so an
+analysis that names one can be repeated.
+
+## Without {obus}
+
+The files need no special software. Any tool that reads parquet can open
+them.
+
+In R, `{arrow}` reads a whole file into memory:
 
 ```{r}
-raw <- "https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/raw-v2026.12"
 tables <- "https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/tables-v2026.12"
-duckdbfs::open_dataset(file.path(raw, "HH.parquet")) |> dplyr::glimpse()
-duckdbfs::open_dataset(file.path(raw, "HL.parquet")) |> dplyr::glimpse()
-duckdbfs::open_dataset(file.path(raw, "CA.parquet")) |> dplyr::glimpse()
-duckdbfs::open_dataset(file.path(tables, "species.parquet")) |> dplyr::glimpse()
-duckdbfs::open_dataset(file.path(tables, "HL_length.parquet")) |> dplyr::glimpse()
-duckdbfs::open_dataset(file.path(tables, "HL_summary.parquet")) |> dplyr::glimpse()
+hh <- arrow::read_parquet(file.path(tables, "HH.parquet"))
+dim(hh)
 ```
 
-## What it looks like
+`{duckdbfs}` queries a file where it is, and `collect()` brings only the rows
+you ask for into memory:
 
-The same few steps recur: **get** a table, **add** what you need, **summarise**
-it, and **draw** it. Every step returns an ordinary table, so you can stop and
-look at it, join it, or draw it yourself.
+```{r}
+duckdbfs::open_dataset(file.path(tables, "HL_summary.parquet")) |>
+  dplyr::filter(Survey == "NS-IBTS", Year == 2023) |>
+  dplyr::collect() |>
+  dplyr::glimpse()
+```
 
-```{r setup-example}
+In Python, `pandas` (with `pyarrow`) reads a file from its address:
+
+```python
+import pandas as pd
+
+tables = "https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/tables-v2026.12"
+hh = pd.read_parquet(f"{tables}/HH.parquet")
+ns_2023 = pd.read_parquet(f"{tables}/HL_summary.parquet",
+                          filters=[("Survey", "==", "NS-IBTS"), ("Year", "==", 2023)])
+```
+
+`pandas` downloads the whole file; `filters` only limits what it keeps.
+
+## With {obus}
+
+```r
+# install.packages("remotes")
+remotes::install_github("einarhjorleifsson/obus")
+```
+
+`dr_get()` reads a table into memory, optionally for some surveys, years and
+quarters:
+
+```{r}
 library(obus)
 library(dplyr)
-library(ggplot2)
 
-hh <- dr_con("HH") |>
-  filter(Survey == "NS-IBTS", Quarter == 1, Gear == "GOV",
-         Year >= 1984, HaulValidity == "V")
+hh <- dr_get("HH", survey = "NS-IBTS", years = 2023)
+dim(hh)
 ```
 
-Mean catch per hour by year, with a 95% interval, for four species. Every haul
-counts, the ones that caught nothing included, and the species are named by
-their Latin names (or `Valid_Aphia` codes):
+`dr_con()` opens a file from the tables release, and `dr_con_raw()` from the
+raw release. Both give a table that stays on the server until you
+`collect()` it:
 
-```{r simple-plot, fig.alt = "Mean numbers caught per hour by year, with 95 percent intervals, for four species in separate panels. Atlantic cod falls steadily from the mid-1980s to the 2020s. Haddock arrives in pulses. Whiting and herring fluctuate with no comparable trend."}
-hh |>
-  dr_summarise_cpue(c("Gadus morhua", "Melanogrammus aeglefinus",
-                      "Merlangius merlangus", "Clupea harengus"), Year) |>
-  autoplot()
+```{r}
+dr_con("HL_summary") |>
+  filter(Survey == "NS-IBTS", Year == 2023, Quarter == 1,
+         latin == "Gadus morhua") |>
+  select(.id, n_totalnumber, w_haul) |>
+  collect()
 ```
 
-The same hauls, grouped by ICES rectangle instead, give the share of hauls that
-caught thornback ray:
+## Read more
 
-```{r map-plot, fig.alt = "Map of the North Sea and the English Channel in one-degree by half-degree cells, coloured by the share of valid hauls that caught thornback ray. The share is highest in the southern North Sea and low elsewhere."}
-hh |>
-  filter(Year >= 2015) |>
-  dr_add_cell() |>
-  dr_summarise_occurrence("Raja clavata", cell_lon, cell_lat) |>
-  autoplot()
-```
-
-The pieces:
-
-| step | functions |
-|---|---|
-| get | `dr_con()`, `dr_con_raw()`, `dr_get()` |
-| add | `dr_add_id()`, `dr_add_length_cm()`, `dr_add_length_mid()`, `dr_add_catch()`, `dr_add_cell()` |
-| build the catch tables | `dr_hl_length()`, `dr_hl_summary()`, `dr_hl_collapse()` |
-| summarise | `dr_summarise_hauls()`, `dr_summarise_occurrence()`, `dr_summarise_cpue()`, `dr_summarise_length()` |
-| draw | `autoplot()` |
-| weight from length | `dr_add_length_tl()`, `dr_add_predicted_weight()`, `dr_compare_length_weight()` |
-| use with {DATRAS} | `dr_get_datras()` |
-
-The summaries run on the lazy table and collect only the small result, so they
-give the same answer whether the hauls are on the server or already in memory.
-{ggplot2} cannot summarise a lazy table (it quietly collects every row first),
-which is why the work is done by the verbs and the drawing is the last step.
+- [Two catch tables for DATRAS](https://einarhjorleifsson.github.io/obus/articles/catch-tables.html):
+  why HL needs reshaping, and what the two tables hold.
+- [How the catch tables are built](https://einarhjorleifsson.github.io/obus/articles/building-the-tables.html):
+  every step, from the raw records.
+- [Plots from the catch tables](https://einarhjorleifsson.github.io/obus/articles/plots.html):
+  abundance, length and maps in a few lines.

@@ -22,3 +22,11 @@ reference:
     contents: dr_get_datras
   - title: Deprecated
     contents: obus-deprecated
+
+articles:
+  - title: Articles
+    navbar: ~
+    contents:
+      - articles/catch-tables
+      - articles/building-the-tables
+      - articles/plots

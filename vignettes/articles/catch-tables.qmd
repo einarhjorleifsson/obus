@@ -22,7 +22,6 @@ options(width = 120, pillar.sigfig = 7)
 ```{r}
 library(obus)
 library(dplyr)
-library(ggplot2)
 ```
 
 ```{r, include = FALSE}
@@ -59,8 +58,6 @@ x <- dr_con("HL") |>
             per_sex = sum(as.integer(n_val == n_sex))) |> collect()
 M$sex_repeated_pct <- 100 * x$repeated / x$n
 M$sex_per_sex_pct  <- 100 * x$per_sex / x$n
-M$sex_na_pct <- dr_con("HL") |>
-  summarise(p = 100 * sum(as.integer(is.na(SpeciesSex))) / n()) |> pull(p)
 
 nolen <- dr_con("HL_summary") |>
   anti_join(dr_con("HL_length") |> distinct(.id, Valid_Aphia, SpeciesValidity),
@@ -559,86 +556,9 @@ dr_con("HL_summary") |>
 That is why there are two tables. A length table cannot hold a species that
 was never measured without inventing a measurement.
 
-# Using them
-
-## A CPUE index {#a-cpue-index}
-
-Four decades of first-quarter catch rates in the North Sea, for four
-species, with an interval for every year:
-
-```{r}
-#| fig-width: 8
-#| fig-height: 5
-hauls <- dr_con("HH") |>
-  filter(Survey == "NS-IBTS", Quarter == 1, Gear == "GOV",
-         Year >= 1984, HaulValidity == "V")
-
-catch <- hauls |>
-  dr_add_catch(c("Gadus morhua", "Melanogrammus aeglefinus",
-                 "Merlangius merlangus", "Clupea harengus")) |>
-  collect()
-
-catch |>
-  ggplot(aes(Year, n_totalnumber_hour)) +
-  stat_summary(fun.data = mean_cl_boot, size = 0.2) +
-  expand_limits(y = 0) +
-  facet_wrap(~ latin, scales = "free_y") +
-  labs(x = NULL, y = "Numbers per hour")
-```
-
-- `dr_add_catch()` reads `HL_summary` for the hauls passed in, writes a zero
-  for each haul with no record of a species, and takes a total repeated
-  across record types once. Only the result comes into memory: one row per
-  haul and species.
-- `stat_summary()` computes the index: the mean over hauls in each year, with
-  a bootstrap interval (`mean_cl_boot`, which needs `{Hmisc}`). Catch per haul
-  is mostly zeros and a few large hauls, and a bootstrap makes no assumption
-  about that shape. Hauls with no known rate are dropped, with a warning.
-- Nothing in the code deals with raising factors, `LengthCode` or
-  `DataType`.
-
-`n_totalnumber_hour` is the submitted total per hour. The length-based
-equivalent is `n_haul` divided by the haul duration in hours. For fish the
-two barely differ; for invertebrates they can differ a lot.
-`dr_summarise_cpue(hauls, species, Year) |> autoplot()` does the same
-calculation in the database, with a normal-approximation interval. Either
-way, this is a mean over hauls, not a stratified index.
-
-## Biomass from lengths
-
-`w_haul` is the weight as reported. For a measured species, biomass can also
-be estimated from the lengths, class by class, which also gives biomass at
-length:
-
-```{r}
-dr_con("HL_length") |>
-  filter(.id == "NS-IBTS:2017:3:DK:26D4:GOV:68:33", Valid_Aphia == 126425) |>
-  collect() |>
-  dr_add_length_mid() |>
-  dr_add_predicted_weight() |>
-  summarise(fish = sum(n_haul), estimated_grams = sum(w_haul_pred))
-```
-
-The estimate uses length–weight coefficients from outside the submission, so
-it differs from the weighed figure; here it is about four fifths of it.
-`dr_compare_length_weight()` compares the two across a survey.
-
-## Proportion female
-
-`HL_summary`'s `p_females` comes from `HL_length`:
-
-```{r, eval = FALSE}
-dr_con("HL_length") |>
-  group_by(.id, Valid_Aphia) |>
-  summarise(
-    p_females = sum(n_haul[SpeciesSex %in% c("F", "B")]) /
-                sum(n_haul[SpeciesSex %in% c("F", "M", "B")]),
-    .groups = "drop"
-  )
-```
-
-Sex codes are kept as reported. `B` (berried) is not merged into `F`, and
-`U` (examined, undetermined) stays separate from `NA` (not examined).
+[Plots from the catch tables](plots.html) shows the tables in use, and
+[How the catch tables are built](building-the-tables.html) gives every step
+of the build.
 
 # Checked against CPUEL and {DATRAS} {#the-same-calculation-as-cpuel-and-where-the-numbers-differ}
 
@@ -844,17 +764,6 @@ working groups, the Data Centre and the assessment groups to settle together.
 Each column costs interface rather than storage: all of `HL_length` is under
 200 MB.
 
-## The haul identifier `.id`
-
-`.id` is `{obus}`'s, not ICES's. It joins the eight fields ICES uses to
-identify a haul with `:`, for example `BITS:1991:1:DE:06S1:H20:33:28`
-(`Survey:Year:Quarter:Country:Platform:Gear:StationName:HaulNumber`). A
-missing field is written `"NA"`, so `.id` always splits back into eight
-fields and matches `{DATRAS}`'s `haul.id` byte for byte. It is `"NA"` and not
-`-9` because the archive holds the field as missing. `dr_add_id()` accepts
-current field names only; rename a legacy table with `opus::op_rename()`
-first.
-
 ## Records that cannot be read one way
 
 Some records allow two readings: a total that may belong to the species or to
@@ -889,26 +798,6 @@ list documents them. Two pairs need care. `LenMeasType` becomes `LengthType`,
 which records the measurement convention, not a unit. Legacy `Sex` becomes
 `SpeciesSex` in HL and `IndividualSex` in CA, two different measurements,
 which is why `{obus}` has no single `sex` column.
-
-## R and SQL disagree about `NA`
-
-`{obus}` runs the same code on data frames (the tests) and in DuckDB (the
-build). The two differ in four places, and each once produced a wrong number:
-
-- **Joins.** SQL never matches `NULL` to `NULL`, so a lazy join drops rows
-  with an `NA` key. `SpeciesSex` is `NA` in `r P(M$sex_na_pct)` of HL. Joins
-  on such keys use `na_matches = "na"`.
-- **Sums over an all-`NA` group.** `sum(x, na.rm = TRUE)` is `0` in R and
-  `NULL` in SQL. Every aggregation counts its non-`NA` values and returns
-  `NA` when there are none.
-- **Self-reference in `summarise()`.** dplyr lets a later expression see a
-  column replaced earlier in the same `summarise()`; SQL always sees the
-  source column. `dr_hl_length()` renames before aggregating.
-- **`paste()` with `NA`.** R writes `"NA"`; DuckDB's `CONCAT_WS()` drops the
-  field. `.dr_concat_ws()` substitutes `"NA"` first, so `.id` comes out the
-  same on both.
-
-The eager tests and the lazy build catch these together; neither does alone.
 
 ## How this article was made {#how-this-article-was-made}
 
