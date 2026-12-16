@@ -2937,3 +2937,86 @@ Two things to know for the next replacement:
   (`LC_ALL=en_US.UTF-8`). Under the default locale, `gh::gh()` sent × and …
   back as literal `<c3><97>` escapes; the notes were restored the same
   minute.
+
+## 2026-12-16 — the catch-weight unit error is not BITS's alone: NS-IBTS and SWC-IBTS
+
+The unit error of 2026-09-08 ("A realised unit error in BITS catch weights,
+1991-2002") runs through the North Sea IBTS and the Scottish west coast IBTS
+too. Found while writing the plotting article, where NS-IBTS Q1 haddock biomass
+rose about fiftyfold from the early 1990s. Written up as B6 in the book's
+data-issues appendix (datrasdoodle2 c816bf2 and 3b5dc7b), every number computed
+on render. Measured on `tables-v2026.12` after the `length_weight` replacement
+above.
+
+**Method.** `dr_compare_length_weight(flag = TRUE)` over every BITS, NS-IBTS and
+SWC-IBTS haul: 576,411 haul-species records. Over BITS and NS-IBTS its `ratio`
+equals `WGT_VS_LENGTH`'s `observed` from `dr_check_weights()` on
+`check-functions` to 1e-11. The median ratio per survey × quarter × country ×
+year (at least five records), rounded to a power of ten:
+- 1,074 cells: 798 at 1, 260 at 100, 15 at 10, 1 at 1000.
+- Only 6 are more than a factor of 1.5 off a power of ten: NS-IBTS DK Q1
+  1975-77 (about 50), BITS DK Q1 1994 (156), BITS EE Q4 2005 (2.1) and 2006
+  (23).
+- In a hundredfold cell, 98% of the records are more than thirtyfold apart, so
+  whole submissions are affected, not a scatter of records.
+- No hundredfold year is later than 2004, and none in NS-IBTS later than 2003.
+
+**NS-IBTS hundredfold runs**, with the first year in grams after each:
+
+| quarter | country | years | next in grams |
+|---|---|---|---|
+| 1 | DE | 1967-68, 1970-82, 1990-2003 | 2004 |
+| 1 | DK | 1971-79, 1982-99 | 2000 |
+| 1 | FR | 1978 | 1979 |
+| 1 | GB | 1972-73, 1977-90, 2001-03 | — |
+| 1 | GB-SCT | 1974, 1985-87, 1991-92 | 1993 |
+| 1 | NO | 1971-72, 1974-78, 1980-82, 1989-96, 1998-2003 | 2004 |
+| 1 | SE | 1972-90, 1993-2001 | 2002 |
+| 2 | DE, GB, NO, SE | within 1991-97 | — |
+| 3 | DE | 1992, 1996-2003 | 2004 |
+| 3 | DK | 1998-99 | 2000 |
+| 3 | FR | 1992-94, 1996 | — |
+| 3 | GB | 1991-2003 | 2004 |
+| 3 | GB-SCT | 1993, 1995-96 | 1997 |
+| 3 | NO | 1999-2002 | 2003 |
+| 3 | SE | 1991-98 | 1999 |
+| 4 | DK, FR, GB, NO | within 1991-96 | — |
+
+- The Q3 runs are, country by country and year for year, those IBTSWG 2022
+  Annex 8 listed from a February 2022 download (7 of 7 countries). None of the
+  conversion factors the working group asked for in 2022 has reached the
+  archive.
+- Tenfold: Norway Q1 2010-11 and 2014-15, Q2 2011-12, Q3 2010-14, all
+  `DataType` C. IBTSWG 2023 Annex 7 found Norwegian catch rates at a tenth of
+  their value in nine surveys after 2004.
+
+**BITS**, beyond Q1 DE (1991-2002) and DK (1991-94): RU Q1 1995-2001, SE Q3
+1991-93, DE Q4 1995 and 2000-02, DK Q4 2000-02 (about 80), and short runs for
+DE (Q2 1996), EE, LV and RU in Q2-Q4. Poland is at 100 (Q1 2000), 920 (Q1 2002), about 9
+(Q1 2003, Q4 2002-03) and 69 (Q4 2004), which no single unit explains.
+
+**SWC-IBTS** is Scotland only: Q4 1996-98 at about 100, in grams from 1999; Q1
+(1997-2010) is in grams throughout. No ICES document in the corpus examines
+BITS or SWC-IBTS weights; IBTSWG 2022 used NS-IBTS Q3 data only.
+
+**Nowhere else.** All 25 surveys were scanned the same way before the
+`length_weight` replacement. The only other cells off a power of ten were DYFS
+BE Q3 2014-15 (about 160), every record brown shrimp: the carapace-length
+relation fixed in the entry above, not a weight error.
+
+**B6 does not depend on `length_weight`'s weak rows.** Before the replacement,
+restricting the comparison to `ca_fit` and `fishbase_bayes` rows left every cell
+in its class; the other sources were 2.9% of the records. After it, `ca_fit`
+alone is 94% of them, and the counts are those above.
+
+**What it does to a product.** NS-IBTS Q1 haddock, pooled over every haul: the
+reported weight is 34% of the length-predicted weight up to 2003 and 94% after,
+a 2.8× step in a pooled biomass series, and the full hundredfold in any one
+country's series or map. Example `NS-IBTS:1995:1:DE:06NI:GOV:75:34`: 2,250
+haddock of 13-34 cm reported at 4,397 g (2 g a fish), where the lengths predict
+436 kg. Grams per fish (`w_haul / n_totalnumber`, GOV, `HaulValidity` V) shows
+the same runs for cod, haddock and whiting in Q1 and Q3.
+
+**The other rows of the entry above are in the book too** (3b5dc7b): lengths
+in millimetres under a centimetre code as B11, *Galatea* for *Galathea* in B10,
+and the macrourid pre-anal length as A12.
