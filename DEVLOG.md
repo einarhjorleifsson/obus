@@ -2850,3 +2850,90 @@ tables.
 **The pkgdown site** is built by a GitHub Action on every push to `main` and
 served from `gh-pages` at https://einarhjorleifsson.github.io/obus/.
 
+## 2026-12-16 — length_weight: two build fixes, replaced in place
+
+`dr_compare_length_weight(flag = TRUE)` over the whole archive had 121
+species rows with a median predicted/reported weight ratio above 10 or below
+0.1: 85 SeaLifeBase, 18 `fishbase_bayes`, 17 `default_constant`, 1 `ca_fit`.
+Two causes were obus's and are fixed; the rest are in the DATRAS data, for the
+book's data-issues register, and are not corrected.
+
+**Fixed in the build (215c1f1). Coefficients only; no DATRAS value touched.**
+- **Shrimp measured in total length got a carapace-length relation.** The
+  build gave every Malacostraca the carapace-length dimension (`CLASS_DIM`),
+  so *Crangon crangon* took SeaLifeBase's CL record (a = 0.940, b = 3.07). It
+  is right for carapace length, but DYFS records total length (`LengthType`
+  "1" on 98.8% of its rows, every typed row TL), and the reported 1.13 g per
+  shrimp fits SeaLifeBase's TL record. Ratio 158, now 1.21; hauls within ±25%
+  0%, now 67%. `TL_TAXA` (*Crangon*, *Palaemon*, the Palaemonidae code,
+  *Pandalus montagui*) is matched on name or genus, not family, because the
+  Iberian surveys measure *Pontophilus* and *Philocheras* on carapace length.
+  `LengthType` is not taken from the data in general: SP-NORTH labels
+  cephalopod mantle lengths "1", and they come out at about 1 on the
+  mantle-length relation.
+- **The finfish constant stood in for elongate groups FishBase knows.** 173 of
+  the 175 length-bearing `default_constant` codes are above species rank. The
+  pipefish codes came out about twenty times too heavy (Syngnathidae 19.5,
+  *Syngnathus* 18.6), while their own species' FishBase estimates came out at
+  0.86–1.05. New tiers `fishbase_genus` and `fishbase_family` pool
+  `estimate()` over every FishBase species of the genus, else family
+  (`.dr_lw_from_group_estimate()`). Syngnathidae now 1.21, *Syngnathus* 1.04,
+  Synaphobranchidae 13.8 → 1.76. The constant remains for 11 codes.
+  - Outside the B6 weight years, the moved rows went from a median of 1.29 to
+    0.94, and from 29% to 43% of hauls within ±25%.
+  - 14 rows are still off in the new tiers: 11 are B6 years (0.6–1.3 outside
+    them), the other 3 have at most 3 hauls.
+- The build now reports SeaLifeBase taxa whose recorded `LengthType`
+  disagrees with the assumed dimension (26 today, e.g. *Necora puber* CW).
+  Reported only.
+
+The rebuild against `raw-v2026.12` and the published `species` changed exactly
+172 rows (164 tier moves, 8 total-length overrides). Nothing else moved, so
+FishBase and SeaLifeBase had not drifted since the 2026-12-14 build.
+
+**What the other 116 rows were, not fixed here:**
+- **Lengths in mm coded as cm (79 rows, most of the SeaLifeBase outliers).**
+  The same species on the same coefficient comes out at about 1 in PT-IBTS and
+  elsewhere, and at 100–30,000 in the Spanish surveys (*Parapenaeus* 1.03 /
+  32,562; *Polybius henslowii* 0.93 / 896). The ratio scales as 10^b: a length
+  error, not a weight error.
+  - SP-NORTH and SP-PORC code *Nephrops* "." (mm) throughout. From 2008 they
+    code their other decapods "1" (cm) with mm values, and SP-NORTH does the
+    same with sepiolids from 2009.
+  - SP-ARSA reports *Parapenaeus* carapace length in 0.1 mm: under "1" in
+    1996–2017 (a hundredfold), under "." from 2018 (tenfold), with the values
+    unchanged.
+  - The same at EVHOE (*Palinurus mauritanicus*) and Can-Mar (Munididae,
+    *Pandalus montagui*).
+  - `Galatea` (492282, a bivalve genus) in SP-NORTH carries carapace lengths:
+    the squat lobster *Galathea* under its homonym's code.
+- **B6 weights (16 rows)**: NS-IBTS ≤2003, BITS ≤2002 and SWC-IBTS Q4
+  1996–98; *Sebastes norvegicus* 104 there and about 1.1 elsewhere.
+- **Macrourid pre-anal length on a total-length relation (10 rows).** The
+  surveys that measure pre-anal length (IE-IAMS, IE-IGFS, DWS, PT-IBTS,
+  SCOROC, SCOWCGFS) come out at 0.006–0.023, EVHOE and Can-Mar (total
+  length) at 0.8–0.9, and the Spanish surveys (pre-anal in mm under "1") at
+  5–14. The `length_type_conversion` TODO therefore needs keying on taxon ×
+  survey, not taxon alone.
+- 13 rows of residue (49 hauls in all), mostly a single haul each.
+
+**The release rule for development (db113f6).** With three users, all on the
+development team, and more build fixes expected, a new pair per fix would be
+bookkeeping. Until the first stable release a tables file may be replaced in
+place, recorded in the release notes and here; the raw release is never
+replaced (`AGENTS.md`, "Scope and the releases"). `dr_publish_hint()` prints
+`--clobber`.
+
+**Replaced in `tables-v2026.12`, 2026-12-16 11:23 UTC.** The asset's sha256
+is `ac16e45a…5554`, matching the local build. The replaced file is kept,
+gitignored, at `data-raw/to_https/replaced-2026-12-16/`. A dated line went
+into the release notes.
+
+Two things to know for the next replacement:
+- **Check the asset's digest, not a download.** For about three minutes
+  after the upload, the release's download URL still served the old file,
+  while the asset's sha256 in the API was already the new one's.
+- **Edit release notes from R under a UTF-8 locale**
+  (`LC_ALL=en_US.UTF-8`). Under the default locale, `gh::gh()` sent × and …
+  back as literal `<c3><97>` escapes; the notes were restored the same
+  minute.
