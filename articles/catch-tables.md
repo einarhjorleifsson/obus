@@ -4,7 +4,6 @@
 
 library(obus)
 library(dplyr)
-library(ggplot2)
 ```
 
 `HL_length` and `HL_summary` are two tables that
@@ -491,99 +490,11 @@ dr_con("HL_summary") |>
 That is why there are two tables. A length table cannot hold a species
 that was never measured without inventing a measurement.
 
-## Using them
-
-### A CPUE index
-
-Four decades of first-quarter catch rates in the North Sea, for four
-species, with an interval for every year:
-
-``` r
-
-hauls <- dr_con("HH") |>
-  filter(Survey == "NS-IBTS", Quarter == 1, Gear == "GOV",
-         Year >= 1984, HaulValidity == "V")
-
-catch <- hauls |>
-  dr_add_catch(c("Gadus morhua", "Melanogrammus aeglefinus",
-                 "Merlangius merlangus", "Clupea harengus")) |>
-  collect()
-
-catch |>
-  ggplot(aes(Year, n_totalnumber_hour)) +
-  stat_summary(fun.data = mean_cl_boot, size = 0.2) +
-  expand_limits(y = 0) +
-  facet_wrap(~ latin, scales = "free_y") +
-  labs(x = NULL, y = "Numbers per hour")
-```
-
-![](catch-tables_files/figure-html/unnamed-chunk-17-1.png)
-
-- [`dr_add_catch()`](https://einarhjorleifsson.github.io/obus/reference/dr_add_catch.md)
-  reads `HL_summary` for the hauls passed in, writes a zero for each
-  haul with no record of a species, and takes a total repeated across
-  record types once. Only the result comes into memory: one row per haul
-  and species.
-- [`stat_summary()`](https://ggplot2.tidyverse.org/reference/stat_summary.html)
-  computes the index: the mean over hauls in each year, with a bootstrap
-  interval (`mean_cl_boot`, which needs
-  [Hmisc](https://hbiostat.org/R/Hmisc/)). Catch per haul is mostly
-  zeros and a few large hauls, and a bootstrap makes no assumption about
-  that shape. Hauls with no known rate are dropped, with a warning.
-- Nothing in the code deals with raising factors, `LengthCode` or
-  `DataType`.
-
-`n_totalnumber_hour` is the submitted total per hour. The length-based
-equivalent is `n_haul` divided by the haul duration in hours. For fish
-the two barely differ; for invertebrates they can differ a lot.
-`dr_summarise_cpue(hauls, species, Year) |> autoplot()` does the same
-calculation in the database, with a normal-approximation interval.
-Either way, this is a mean over hauls, not a stratified index.
-
-### Biomass from lengths
-
-`w_haul` is the weight as reported. For a measured species, biomass can
-also be estimated from the lengths, class by class, which also gives
-biomass at length:
-
-``` r
-
-dr_con("HL_length") |>
-  filter(.id == "NS-IBTS:2017:3:DK:26D4:GOV:68:33", Valid_Aphia == 126425) |>
-  collect() |>
-  dr_add_length_mid() |>
-  dr_add_predicted_weight() |>
-  summarise(fish = sum(n_haul), estimated_grams = sum(w_haul_pred))
-#> # A tibble: 1 × 2
-#>      fish estimated_grams
-#>     <dbl>           <dbl>
-#> 1 467.824        5885.034
-```
-
-The estimate uses length–weight coefficients from outside the
-submission, so it differs from the weighed figure; here it is about four
-fifths of it.
-[`dr_compare_length_weight()`](https://einarhjorleifsson.github.io/obus/reference/dr_compare_length_weight.md)
-compares the two across a survey.
-
-### Proportion female
-
-`HL_summary`’s `p_females` comes from `HL_length`:
-
-``` r
-
-dr_con("HL_length") |>
-  group_by(.id, Valid_Aphia) |>
-  summarise(
-    p_females = sum(n_haul[SpeciesSex %in% c("F", "B")]) /
-                sum(n_haul[SpeciesSex %in% c("F", "M", "B")]),
-    .groups = "drop"
-  )
-```
-
-Sex codes are kept as reported. `B` (berried) is not merged into `F`,
-and `U` (examined, undetermined) stays separate from `NA` (not
-examined).
+[Plots from the catch
+tables](https://einarhjorleifsson.github.io/obus/articles/plots.md)
+shows the tables in use, and [How the catch tables are
+built](https://einarhjorleifsson.github.io/obus/articles/building-the-tables.md)
+gives every step of the build.
 
 ## Checked against CPUEL and {DATRAS}
 
@@ -619,9 +530,9 @@ cpuel_like |> head(3) |> collect()
 #> # A tibble: 3 × 4
 #>   .id                                 Valid_Aphia length_mm    n_hour
 #>   <chr>                                     <int>     <int>     <dbl>
-#> 1 NS-IBTS:2023:1:NO:58G2:GOV:60048:48      126437       330 63.444   
-#> 2 NS-IBTS:2023:1:NO:58G2:GOV:60049:49      140270        95  3.411158
-#> 3 NS-IBTS:2023:1:NO:58G2:GOV:60049:49      126426       150  9.473684
+#> 1 NS-IBTS:2023:1:NO:58G2:GOV:60049:49      126425       120  3.157895
+#> 2 NS-IBTS:2023:1:NO:58G2:GOV:60016:16      126716       150  4       
+#> 3 NS-IBTS:2023:1:NO:58G2:GOV:60017:17      126437       350 44.42
 ```
 
 The comparison below takes every non-zero CPUEL record and looks for the
@@ -832,20 +743,6 @@ survey working groups, the Data Centre and the assessment groups to
 settle together. Each column costs interface rather than storage: all of
 `HL_length` is under 200 MB.
 
-### The haul identifier `.id`
-
-`.id` is [obus](https://einarhjorleifsson.github.io/obus/)’s, not
-ICES’s. It joins the eight fields ICES uses to identify a haul with `:`,
-for example `BITS:1991:1:DE:06S1:H20:33:28`
-(`Survey:Year:Quarter:Country:Platform:Gear:StationName:HaulNumber`). A
-missing field is written `"NA"`, so `.id` always splits back into eight
-fields and matches `{DATRAS}`’s `haul.id` byte for byte. It is `"NA"`
-and not `-9` because the archive holds the field as missing.
-[`dr_add_id()`](https://einarhjorleifsson.github.io/obus/reference/dr_add_id.md)
-accepts current field names only; rename a legacy table with
-[`opus::op_rename()`](https://rdrr.io/pkg/opus/man/op_rename.html)
-first.
-
 ### Records that cannot be read one way
 
 Some records allow two readings: a total that may belong to the species
@@ -916,34 +813,6 @@ Legacy `Sex` becomes `SpeciesSex` in HL and `IndividualSex` in CA, two
 different measurements, which is why
 [obus](https://einarhjorleifsson.github.io/obus/) has no single `sex`
 column.
-
-### R and SQL disagree about `NA`
-
-[obus](https://einarhjorleifsson.github.io/obus/) runs the same code on
-data frames (the tests) and in DuckDB (the build). The two differ in
-four places, and each once produced a wrong number:
-
-- **Joins.** SQL never matches `NULL` to `NULL`, so a lazy join drops
-  rows with an `NA` key. `SpeciesSex` is `NA` in 55% of HL. Joins on
-  such keys use `na_matches = "na"`.
-- **Sums over an all-`NA` group.** `sum(x, na.rm = TRUE)` is `0` in R
-  and `NULL` in SQL. Every aggregation counts its non-`NA` values and
-  returns `NA` when there are none.
-- **Self-reference in
-  [`summarise()`](https://dplyr.tidyverse.org/reference/summarise.html).**
-  dplyr lets a later expression see a column replaced earlier in the
-  same
-  [`summarise()`](https://dplyr.tidyverse.org/reference/summarise.html);
-  SQL always sees the source column.
-  [`dr_hl_length()`](https://einarhjorleifsson.github.io/obus/reference/dr_HL_length.md)
-  renames before aggregating.
-- **[`paste()`](https://rdrr.io/r/base/paste.html) with `NA`.** R writes
-  `"NA"`; DuckDB’s `CONCAT_WS()` drops the field.
-  [`.dr_concat_ws()`](https://einarhjorleifsson.github.io/obus/reference/dot-dr_concat_ws.md)
-  substitutes `"NA"` first, so `.id` comes out the same on both.
-
-The eager tests and the lazy build catch these together; neither does
-alone.
 
 ### How this article was made
 

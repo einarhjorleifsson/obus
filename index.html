@@ -35,6 +35,8 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
 <li><a class="dropdown-item" href="articles/catch-tables.html">Two catch tables for DATRAS</a></li>
+    <li><a class="dropdown-item" href="articles/building-the-tables.html">How the catch tables are built</a></li>
+    <li><a class="dropdown-item" href="articles/plots.html">Plots from the catch tables</a></li>
   </ul>
 </li>
       </ul>
@@ -55,300 +57,186 @@
 </h1></div>
 <!-- badges: start -->
 
-<p>{obus} is a temporary experimental package used to explore various DATRAS data connections and wrapper functions to make life a little easier for the ordinary user. Some of that may be taken up in a more official package. Or possibly not. So far {obus} does actually very little, but hopefully well.</p>
-<p>The package code resides on <a href="https://github.com/einarhjorleifsson/obus" class="external-link">GitHub</a>.</p>
-<p>For purists, one regrets to inform that the functionality of {obus} rests on a quite substantial number of dependencies (see <a href="https://raw.githubusercontent.com/einarhjorleifsson/obus/refs/heads/main/DESCRIPTION" class="external-link">DESCRIPTION</a> for the full list). Some of them may possibly be trimmed, but never all.</p>
-<p>Access to the parquet datafiles is, however, independent of {obus} and, for that matter, of any software platform used. The data are published as releases of <a href="https://github.com/einarhjorleifsson/mimisbrunnur" class="external-link">mimisbrunnur</a>, two per build: <code>raw-v&lt;version&gt;</code> holds the exchange tables as opus stages them (with the new header lingo and the data dictionary in each file’s footer), and <code>tables-v&lt;version&gt;</code> holds what {obus} builds from them. The pair {obus} currently reads is:</p>
-<div class="sourceCode" id="cb1"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="co"># The exchange files:</span></span>
-<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a>https<span class="sc">:</span><span class="er">//</span>github.com<span class="sc">/</span>einarhjorleifsson<span class="sc">/</span>mimisbrunnur<span class="sc">/</span>releases<span class="sc">/</span>download<span class="sc">/</span>raw<span class="sc">-</span>v2026<span class="fl">.12</span><span class="sc">/</span>HH.parquet</span>
-<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a>https<span class="sc">:</span><span class="er">//</span>github.com<span class="sc">/</span>einarhjorleifsson<span class="sc">/</span>mimisbrunnur<span class="sc">/</span>releases<span class="sc">/</span>download<span class="sc">/</span>raw<span class="sc">-</span>v2026<span class="fl">.12</span><span class="sc">/</span>HL.parquet</span>
-<span id="cb1-4"><a href="#cb1-4" tabindex="-1"></a>https<span class="sc">:</span><span class="er">//</span>github.com<span class="sc">/</span>einarhjorleifsson<span class="sc">/</span>mimisbrunnur<span class="sc">/</span>releases<span class="sc">/</span>download<span class="sc">/</span>raw<span class="sc">-</span>v2026<span class="fl">.12</span><span class="sc">/</span>CA.parquet</span>
-<span id="cb1-5"><a href="#cb1-5" tabindex="-1"></a><span class="co"># Auxiliary files:</span></span>
-<span id="cb1-6"><a href="#cb1-6" tabindex="-1"></a>https<span class="sc">:</span><span class="er">//</span>github.com<span class="sc">/</span>einarhjorleifsson<span class="sc">/</span>mimisbrunnur<span class="sc">/</span>releases<span class="sc">/</span>download<span class="sc">/</span>tables<span class="sc">-</span>v2026<span class="fl">.12</span><span class="sc">/</span>species.parquet</span>
-<span id="cb1-7"><a href="#cb1-7" tabindex="-1"></a>...</span>
-<span id="cb1-8"><a href="#cb1-8" tabindex="-1"></a><span class="co"># Experimentation with standardization of the HL data:</span></span>
-<span id="cb1-9"><a href="#cb1-9" tabindex="-1"></a>https<span class="sc">:</span><span class="er">//</span>github.com<span class="sc">/</span>einarhjorleifsson<span class="sc">/</span>mimisbrunnur<span class="sc">/</span>releases<span class="sc">/</span>download<span class="sc">/</span>tables<span class="sc">-</span>v2026<span class="fl">.12</span><span class="sc">/</span>HL_length.parquet</span>
-<span id="cb1-10"><a href="#cb1-10" tabindex="-1"></a>https<span class="sc">:</span><span class="er">//</span>github.com<span class="sc">/</span>einarhjorleifsson<span class="sc">/</span>mimisbrunnur<span class="sc">/</span>releases<span class="sc">/</span>download<span class="sc">/</span>tables<span class="sc">-</span>v2026<span class="fl">.12</span><span class="sc">/</span>HL_summary.parquet</span></code></pre></div>
-<p>One way to access these is just using {duckdb}/{duckdbfs}:</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">raw</span> <span class="op">&lt;-</span> <span class="st">"https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/raw-v2026.12"</span></span>
-<span><span class="va">tables</span> <span class="op">&lt;-</span> <span class="st">"https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/tables-v2026.12"</span></span>
-<span><span class="fu">duckdbfs</span><span class="fu">::</span><span class="fu"><a href="https://cboettig.github.io/duckdbfs/reference/open_dataset.html" class="external-link">open_dataset</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">raw</span>, <span class="st">"HH.parquet"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://pillar.r-lib.org/reference/glimpse.html" class="external-link">glimpse</a></span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Rows: ??</span></span>
-<span><span class="co">#&gt; Columns: 69</span></span>
-<span><span class="co">#&gt; $ RecordHeader            &lt;chr&gt; "HH", "HH", "HH", "HH", "HH", "HH", "HH", "HH"…</span></span>
-<span><span class="co">#&gt; $ Survey                  &lt;chr&gt; "BITS", "BITS", "BITS", "BITS", "BITS", "BITS"…</span></span>
-<span><span class="co">#&gt; $ Quarter                 &lt;int&gt; 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1…</span></span>
-<span><span class="co">#&gt; $ Country                 &lt;chr&gt; "LV", "LV", "LV", "LV", "LV", "LV", "LV", "LV"…</span></span>
-<span><span class="co">#&gt; $ Platform                &lt;chr&gt; "90MX", "90MX", "90MX", "90MX", "90MX", "90MX"…</span></span>
-<span><span class="co">#&gt; $ Gear                    &lt;chr&gt; "LBT", "LBT", "LBT", "LBT", "LBT", "LBT", "LBT…</span></span>
-<span><span class="co">#&gt; $ SweepLength             &lt;int&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ GearExceptions          &lt;chr&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ DoorType                &lt;chr&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ StationName             &lt;chr&gt; "3", "3", "3", "3", "3", "3", "3", "3", "3", "…</span></span>
-<span><span class="co">#&gt; $ HaulNumber              &lt;int&gt; 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28, 27…</span></span>
-<span><span class="co">#&gt; $ Year                    &lt;int&gt; 1991, 1991, 1991, 1991, 1991, 1991, 1991, 1991…</span></span>
-<span><span class="co">#&gt; $ Month                   &lt;int&gt; 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3…</span></span>
-<span><span class="co">#&gt; $ Day                     &lt;int&gt; 25, 25, 23, 23, 22, 22, 22, 21, 19, 19, 19, 18…</span></span>
-<span><span class="co">#&gt; $ StartTime               &lt;chr&gt; "1200", "0435", "0640", "0435", "0945", "0735"…</span></span>
-<span><span class="co">#&gt; $ DepthStratum            &lt;chr&gt; "12", "12", "11", "10", "12", "12", "11", "8",…</span></span>
-<span><span class="co">#&gt; $ HaulDuration            &lt;int&gt; 30, 30, 45, 45, 60, 30, 40, 60, 15, 20, 60, 60…</span></span>
-<span><span class="co">#&gt; $ DayNight                &lt;chr&gt; "D", "D", "D", "D", "D", "D", "D", "D", "D", "…</span></span>
-<span><span class="co">#&gt; $ ShootLatitude           &lt;dbl&gt; 55.4500, 55.5500, 57.9000, 57.9000, 57.1833, 5…</span></span>
-<span><span class="co">#&gt; $ ShootLongitude          &lt;dbl&gt; 18.4500, 19.0500, 21.3833, 21.6667, 20.6667, 2…</span></span>
-<span><span class="co">#&gt; $ HaulLatitude            &lt;dbl&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ HaulLongitude           &lt;dbl&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ StatisticalRectangle    &lt;chr&gt; "39G8", "40G9", "44H1", "44H1", "43H0", "43H0"…</span></span>
-<span><span class="co">#&gt; $ BottomDepth             &lt;int&gt; 92, 90, 60, 40, 95, 80, 65, 10, 95, 93, 95, 70…</span></span>
-<span><span class="co">#&gt; $ HaulValidity            &lt;chr&gt; "V", "V", "I", "V", "V", "V", "V", "V", "V", "…</span></span>
-<span><span class="co">#&gt; $ HydrographicStationID   &lt;chr&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ StandardSpeciesCode     &lt;chr&gt; "1", "1", "1", "1", "1", "1", "1", "1", "1", "…</span></span>
-<span><span class="co">#&gt; $ BycatchSpeciesCode      &lt;chr&gt; "1", "1", "1", "1", "1", "1", "1", "1", "1", "…</span></span>
-<span><span class="co">#&gt; $ DataType                &lt;chr&gt; "C", "C", "C", "C", "C", "C", "C", "C", "C", "…</span></span>
-<span><span class="co">#&gt; $ NetOpening              &lt;dbl&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ Rigging                 &lt;chr&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ Tickler                 &lt;chr&gt; "-9", "-9", "-9", "-9", "-9", "-9", "-9", "-9"…</span></span>
-<span><span class="co">#&gt; $ Distance                &lt;int&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ WarpLength              &lt;int&gt; 300, 300, 200, 150, 300, 250, 200, 100, 300, 3…</span></span>
-<span><span class="co">#&gt; $ WarpDiameter            &lt;int&gt; 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22…</span></span>
-<span><span class="co">#&gt; $ WarpDensity             &lt;int&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ DoorSurface             &lt;dbl&gt; 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3…</span></span>
-<span><span class="co">#&gt; $ DoorWeight              &lt;int&gt; 580, 580, 580, 580, 580, 580, 580, 580, 580, 5…</span></span>
-<span><span class="co">#&gt; $ DoorSpread              &lt;dbl&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ WingSpread              &lt;dbl&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ Buoyancy                &lt;int&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ KiteArea                &lt;dbl&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ GroundRopeWeight        &lt;int&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ TowDirection            &lt;int&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ SpeedGround             &lt;dbl&gt; 3.0, 3.5, 3.3, 3.0, 3.0, 3.5, 3.5, 3.0, 3.0, 2…</span></span>
-<span><span class="co">#&gt; $ SpeedWater              &lt;dbl&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ SurfaceCurrentDirection &lt;int&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ SurfaceCurrentSpeed     &lt;dbl&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ BottomCurrentDirection  &lt;int&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ BottomCurrentSpeed      &lt;dbl&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ WindDirection           &lt;int&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ WindSpeed               &lt;int&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ SwellDirection          &lt;int&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ SwellHeight             &lt;dbl&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ SurfaceTemperature      &lt;dbl&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ BottomTemperature       &lt;dbl&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ SurfaceSalinity         &lt;dbl&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ BottomSalinity          &lt;dbl&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ ThermoCline             &lt;chr&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ ThermoClineDepth        &lt;int&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ CodendMesh              &lt;int&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ SecchiDepth             &lt;dbl&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ Turbidity               &lt;int&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ TidePhase               &lt;int&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ TideSpeed               &lt;dbl&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ PelagicSamplingType     &lt;chr&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ MinTrawlDepth           &lt;int&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ MaxTrawlDepth           &lt;int&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA…</span></span>
-<span><span class="co">#&gt; $ DateofCalculation       &lt;date&gt; 2025-04-01, 2025-04-01, 2025-04-01, 2025-04-0…</span></span>
-<span><span class="fu">duckdbfs</span><span class="fu">::</span><span class="fu"><a href="https://cboettig.github.io/duckdbfs/reference/open_dataset.html" class="external-link">open_dataset</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">raw</span>, <span class="st">"HL.parquet"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://pillar.r-lib.org/reference/glimpse.html" class="external-link">glimpse</a></span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Rows: ??</span></span>
-<span><span class="co">#&gt; Columns: 29</span></span>
-<span><span class="co">#&gt; $ RecordHeader          &lt;chr&gt; "HL", "HL", "HL", "HL", "HL", "HL", "HL", "HL", …</span></span>
-<span><span class="co">#&gt; $ Survey                &lt;chr&gt; "BITS", "BITS", "BITS", "BITS", "BITS", "BITS", …</span></span>
-<span><span class="co">#&gt; $ Quarter               &lt;int&gt; 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, …</span></span>
-<span><span class="co">#&gt; $ Country               &lt;chr&gt; "DK", "DK", "DK", "DK", "DK", "DK", "DK", "DK", …</span></span>
-<span><span class="co">#&gt; $ Platform              &lt;chr&gt; "26D4", "26D4", "26D4", "26D4", "26D4", "26D4", …</span></span>
-<span><span class="co">#&gt; $ Gear                  &lt;chr&gt; "GRT", "GRT", "GRT", "GRT", "GRT", "GRT", "GRT",…</span></span>
-<span><span class="co">#&gt; $ SweepLength           &lt;int&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, …</span></span>
-<span><span class="co">#&gt; $ GearExceptions        &lt;chr&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, …</span></span>
-<span><span class="co">#&gt; $ DoorType              &lt;chr&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, …</span></span>
-<span><span class="co">#&gt; $ StationName           &lt;chr&gt; "123", "15", "15", "15", "15", "15", "15", "15",…</span></span>
-<span><span class="co">#&gt; $ HaulNumber            &lt;int&gt; 63, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, …</span></span>
-<span><span class="co">#&gt; $ Year                  &lt;int&gt; 1991, 1991, 1991, 1991, 1991, 1991, 1991, 1991, …</span></span>
-<span><span class="co">#&gt; $ SpeciesCodeType       &lt;chr&gt; "W", "W", "W", "W", "W", "W", "W", "W", "W", "W"…</span></span>
-<span><span class="co">#&gt; $ SpeciesCode           &lt;int&gt; 126438, 126438, 126438, 126438, 126438, 126438, …</span></span>
-<span><span class="co">#&gt; $ SpeciesValidity       &lt;chr&gt; "1", "1", "1", "1", "1", "1", "1", "1", "1", "1"…</span></span>
-<span><span class="co">#&gt; $ SpeciesSex            &lt;chr&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, …</span></span>
-<span><span class="co">#&gt; $ TotalNumber           &lt;dbl&gt; 1, 19, 19, 19, 19, 19, 19, 19, 19, 19, 19, 19, 1…</span></span>
-<span><span class="co">#&gt; $ SpeciesCategory       &lt;chr&gt; "1", "1", "1", "1", "1", "1", "1", "1", "1", "1"…</span></span>
-<span><span class="co">#&gt; $ SubsampledNumber      &lt;int&gt; 1, 19, 19, 19, 19, 19, 19, 19, 19, 19, 19, 19, 1…</span></span>
-<span><span class="co">#&gt; $ SubsamplingFactor     &lt;dbl&gt; 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, …</span></span>
-<span><span class="co">#&gt; $ SubsampleWeight       &lt;int&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, …</span></span>
-<span><span class="co">#&gt; $ SpeciesCategoryWeight &lt;int&gt; 1, 56, 56, 56, 56, 56, 56, 56, 56, 56, 56, 56, 5…</span></span>
-<span><span class="co">#&gt; $ LengthCode            &lt;chr&gt; "1", "1", "1", "1", "1", "1", "1", "1", "1", "1"…</span></span>
-<span><span class="co">#&gt; $ LengthClass           &lt;int&gt; 25, 20, 21, 24, 26, 27, 31, 32, 33, 34, 35, 37, …</span></span>
-<span><span class="co">#&gt; $ NumberAtLength        &lt;dbl&gt; 1, 1, 1, 2, 2, 2, 1, 1, 2, 2, 1, 3, 1, 1, 2, 1, …</span></span>
-<span><span class="co">#&gt; $ DevelopmentStage      &lt;chr&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, …</span></span>
-<span><span class="co">#&gt; $ LengthType            &lt;chr&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, …</span></span>
-<span><span class="co">#&gt; $ DateofCalculation     &lt;date&gt; 2025-04-01, 2025-04-01, 2025-04-01, 2025-04-01,…</span></span>
-<span><span class="co">#&gt; $ Valid_Aphia           &lt;int&gt; 126438, 126438, 126438, 126438, 126438, 126438, …</span></span>
-<span><span class="fu">duckdbfs</span><span class="fu">::</span><span class="fu"><a href="https://cboettig.github.io/duckdbfs/reference/open_dataset.html" class="external-link">open_dataset</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">raw</span>, <span class="st">"CA.parquet"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://pillar.r-lib.org/reference/glimpse.html" class="external-link">glimpse</a></span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Rows: ??</span></span>
-<span><span class="co">#&gt; Columns: 34</span></span>
-<span><span class="co">#&gt; $ RecordHeader         &lt;chr&gt; "CA", "CA", "CA", "CA", "CA", "CA", "CA", "CA", "…</span></span>
-<span><span class="co">#&gt; $ Survey               &lt;chr&gt; "BITS", "BITS", "BITS", "BITS", "BITS", "BITS", "…</span></span>
-<span><span class="co">#&gt; $ Quarter              &lt;int&gt; 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1…</span></span>
-<span><span class="co">#&gt; $ Country              &lt;chr&gt; "SE", "SE", "SE", "SE", "SE", "SE", "SE", "SE", "…</span></span>
-<span><span class="co">#&gt; $ Platform             &lt;chr&gt; "77AR", "77AR", "77AR", "77AR", "77AR", "77AR", "…</span></span>
-<span><span class="co">#&gt; $ Gear                 &lt;chr&gt; "FOT", "FOT", "FOT", "FOT", "FOT", "FOT", "FOT", …</span></span>
-<span><span class="co">#&gt; $ SweepLength          &lt;int&gt; 185, 185, 185, 185, 185, 185, 185, 185, 185, 185,…</span></span>
-<span><span class="co">#&gt; $ GearExceptions       &lt;chr&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, N…</span></span>
-<span><span class="co">#&gt; $ DoorType             &lt;chr&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, N…</span></span>
-<span><span class="co">#&gt; $ StationName          &lt;chr&gt; "97", "97", "97", "97", "97", "97", "97", "97", "…</span></span>
-<span><span class="co">#&gt; $ HaulNumber           &lt;int&gt; 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 3…</span></span>
-<span><span class="co">#&gt; $ Year                 &lt;int&gt; 1991, 1991, 1991, 1991, 1991, 1991, 1991, 1991, 1…</span></span>
-<span><span class="co">#&gt; $ SpeciesCodeType      &lt;chr&gt; "W", "W", "W", "W", "W", "W", "W", "W", "W", "W",…</span></span>
-<span><span class="co">#&gt; $ SpeciesCode          &lt;int&gt; 126436, 126436, 126436, 126436, 126436, 126436, 1…</span></span>
-<span><span class="co">#&gt; $ AreaType             &lt;chr&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, N…</span></span>
-<span><span class="co">#&gt; $ AreaCode             &lt;chr&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, N…</span></span>
-<span><span class="co">#&gt; $ LengthCode           &lt;chr&gt; "1", "1", "1", "1", "1", "1", "1", "1", "1", "1",…</span></span>
-<span><span class="co">#&gt; $ LengthClass          &lt;int&gt; 36, 37, 37, 37, 41, 44, 44, 45, 46, 46, 51, 51, 5…</span></span>
-<span><span class="co">#&gt; $ IndividualSex        &lt;chr&gt; "F", "M", "M", "F", "M", "F", "F", "M", "M", "F",…</span></span>
-<span><span class="co">#&gt; $ IndividualMaturity   &lt;chr&gt; "1", "2", "2", "1", "2", "2", "1", "2", "2", "2",…</span></span>
-<span><span class="co">#&gt; $ AgePlusGroup         &lt;chr&gt; "-9", "-9", "-9", "-9", "-9", "-9", "-9", "-9", "…</span></span>
-<span><span class="co">#&gt; $ Age                  &lt;int&gt; 3, 3, 4, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 2, 2, 2, 3…</span></span>
-<span><span class="co">#&gt; $ NumberAtLength       &lt;int&gt; 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1…</span></span>
-<span><span class="co">#&gt; $ IndividualWeight     &lt;dbl&gt; 410, 510, 550, 470, 730, 850, 770, 880, 1100, 870…</span></span>
-<span><span class="co">#&gt; $ FishID               &lt;chr&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, N…</span></span>
-<span><span class="co">#&gt; $ GeneticSamplingFlag  &lt;chr&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, N…</span></span>
-<span><span class="co">#&gt; $ StomachSamplingFlag  &lt;chr&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, N…</span></span>
-<span><span class="co">#&gt; $ AgeSource            &lt;chr&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, N…</span></span>
-<span><span class="co">#&gt; $ AgePreparationMethod &lt;chr&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, N…</span></span>
-<span><span class="co">#&gt; $ OtolithGrading       &lt;chr&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, N…</span></span>
-<span><span class="co">#&gt; $ ParasiteSamplingFlag &lt;chr&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, N…</span></span>
-<span><span class="co">#&gt; $ MaturityScale        &lt;chr&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, N…</span></span>
-<span><span class="co">#&gt; $ DateofCalculation    &lt;date&gt; 2025-04-01, 2025-04-01, 2025-04-01, 2025-04-01, …</span></span>
-<span><span class="co">#&gt; $ Valid_Aphia          &lt;int&gt; 126436, 126436, 126436, 126436, 126436, 126436, 1…</span></span>
-<span><span class="fu">duckdbfs</span><span class="fu">::</span><span class="fu"><a href="https://cboettig.github.io/duckdbfs/reference/open_dataset.html" class="external-link">open_dataset</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">tables</span>, <span class="st">"species.parquet"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://pillar.r-lib.org/reference/glimpse.html" class="external-link">glimpse</a></span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Rows: ??</span></span>
-<span><span class="co">#&gt; Columns: 13</span></span>
-<span><span class="co">#&gt; $ Valid_Aphia  &lt;int&gt; 55, 69, 101, 104, 105, 113, 120, 127, 145, 149, 151, 152,…</span></span>
-<span><span class="co">#&gt; $ latin        &lt;chr&gt; "Polyplacophora", "Ischnochitonidae", "Gastropoda", "Scap…</span></span>
-<span><span class="co">#&gt; $ species      &lt;chr&gt; "chitons", NA, "gastropods", "scaphopodians", "bivalves",…</span></span>
-<span><span class="co">#&gt; $ rank         &lt;chr&gt; "Class", "Family", "Class", "Class", "Class", "Family", "…</span></span>
-<span><span class="co">#&gt; $ kingdom      &lt;chr&gt; "Animalia", "Animalia", "Animalia", "Animalia", "Animalia…</span></span>
-<span><span class="co">#&gt; $ phylum       &lt;chr&gt; "Mollusca", "Mollusca", "Mollusca", "Mollusca", "Mollusca…</span></span>
-<span><span class="co">#&gt; $ class        &lt;chr&gt; "Polyplacophora", "Polyplacophora", "Gastropoda", "Scapho…</span></span>
-<span><span class="co">#&gt; $ order        &lt;chr&gt; NA, "Chitonida", NA, NA, NA, "Patellida", "Littorinimorph…</span></span>
-<span><span class="co">#&gt; $ family       &lt;chr&gt; NA, "Ischnochitonidae", NA, NA, NA, "Patellidae", "Hydrob…</span></span>
-<span><span class="co">#&gt; $ genus        &lt;chr&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, N…</span></span>
-<span><span class="co">#&gt; $ worms_status &lt;chr&gt; "accepted", "accepted", "accepted", "accepted", "accepted…</span></span>
-<span><span class="co">#&gt; $ worms_aphia  &lt;int&gt; 55, 69, 101, 104, 105, 113, 120, 127, 145, 149, 151, 152,…</span></span>
-<span><span class="co">#&gt; $ worms_name   &lt;chr&gt; "Polyplacophora", "Ischnochitonidae", "Gastropoda", "Scap…</span></span>
-<span><span class="fu">duckdbfs</span><span class="fu">::</span><span class="fu"><a href="https://cboettig.github.io/duckdbfs/reference/open_dataset.html" class="external-link">open_dataset</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">tables</span>, <span class="st">"HL_length.parquet"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://pillar.r-lib.org/reference/glimpse.html" class="external-link">glimpse</a></span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Rows: ??</span></span>
-<span><span class="co">#&gt; Columns: 18</span></span>
-<span><span class="co">#&gt; $ .id              &lt;chr&gt; "NS-IBTS:2006:1:DE:06NI:GOV:249:66", "NS-IBTS:2006:1:…</span></span>
-<span><span class="co">#&gt; $ Survey           &lt;chr&gt; "NS-IBTS", "NS-IBTS", "NS-IBTS", "NS-IBTS", "NS-IBTS"…</span></span>
-<span><span class="co">#&gt; $ Year             &lt;int&gt; 2006, 2006, 2006, 2006, 2006, 2006, 2006, 2006, 2006,…</span></span>
-<span><span class="co">#&gt; $ Quarter          &lt;int&gt; 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,…</span></span>
-<span><span class="co">#&gt; $ Valid_Aphia      &lt;int&gt; 126437, 126716, 126417, 127137, 127312, 126417, 12713…</span></span>
-<span><span class="co">#&gt; $ latin            &lt;chr&gt; "Melanogrammus aeglefinus", "Argentina sphyraena", "C…</span></span>
-<span><span class="co">#&gt; $ species          &lt;chr&gt; "haddock", "argentine", "Atlantic herring", "American…</span></span>
-<span><span class="co">#&gt; $ rank             &lt;chr&gt; "Species", "Species", "Species", "Species", "Species"…</span></span>
-<span><span class="co">#&gt; $ length_mm        &lt;int&gt; 150, 230, 285, 190, 60, 110, 220, 210, 250, 230, 170,…</span></span>
-<span><span class="co">#&gt; $ length_cm        &lt;dbl&gt; 15.0, 23.0, 28.5, 19.0, 6.0, 11.0, 22.0, 21.0, 25.0, …</span></span>
-<span><span class="co">#&gt; $ accuracy         &lt;dbl&gt; 1.0, 1.0, 0.5, 1.0, 1.0, 0.1, 1.0, 0.1, 0.1, 1.0, 0.1…</span></span>
-<span><span class="co">#&gt; $ LengthType       &lt;chr&gt; NA, NA, NA, NA, NA, "1", NA, "1", "1", NA, "1", "1", …</span></span>
-<span><span class="co">#&gt; $ SpeciesSex       &lt;chr&gt; NA, NA, NA, NA, NA, NA, "M", NA, NA, NA, NA, NA, "U",…</span></span>
-<span><span class="co">#&gt; $ DevelopmentStage &lt;chr&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, N…</span></span>
-<span><span class="co">#&gt; $ n_haul           &lt;dbl&gt; 24.000000, 5.000000, 10.000000, 2.000000, 2.133333, 7…</span></span>
-<span><span class="co">#&gt; $ n_hour           &lt;dbl&gt; 48, 10, 20, 4, 4, 14, 12, 2, 250, 10, 2, 24, 28, 14, …</span></span>
-<span><span class="co">#&gt; $ n_measured       &lt;dbl&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, N…</span></span>
-<span><span class="co">#&gt; $ SpeciesValidity  &lt;chr&gt; "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1"…</span></span>
-<span><span class="fu">duckdbfs</span><span class="fu">::</span><span class="fu"><a href="https://cboettig.github.io/duckdbfs/reference/open_dataset.html" class="external-link">open_dataset</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">tables</span>, <span class="st">"HL_summary.parquet"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://pillar.r-lib.org/reference/glimpse.html" class="external-link">glimpse</a></span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Rows: ??</span></span>
-<span><span class="co">#&gt; Columns: 16</span></span>
-<span><span class="co">#&gt; $ .id                &lt;chr&gt; "NS-IBTS:2006:1:NO:58AA:GOV:60023:23", "NS-IBTS:200…</span></span>
-<span><span class="co">#&gt; $ Survey             &lt;chr&gt; "NS-IBTS", "NS-IBTS", "NS-IBTS", "NS-IBTS", "NS-IBT…</span></span>
-<span><span class="co">#&gt; $ Year               &lt;int&gt; 2006, 2006, 2006, 2006, 2007, 2007, 2008, 2008, 200…</span></span>
-<span><span class="co">#&gt; $ Quarter            &lt;int&gt; 1, 1, 3, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 3, 3, 3, 3, …</span></span>
-<span><span class="co">#&gt; $ Valid_Aphia        &lt;int&gt; 126716, 127143, 126437, 127140, 126756, 127126, 127…</span></span>
-<span><span class="co">#&gt; $ latin              &lt;chr&gt; "Argentina sphyraena", "Pleuronectes platessa", "Me…</span></span>
-<span><span class="co">#&gt; $ species            &lt;chr&gt; "argentine", "European plaice", "haddock", "lemon s…</span></span>
-<span><span class="co">#&gt; $ rank               &lt;chr&gt; "Species", "Species", "Species", "Species", "Specie…</span></span>
-<span><span class="co">#&gt; $ n_totalnumber      &lt;dbl&gt; 1.999500, 11.000000, 25.000000, 23.000000, 3.000000…</span></span>
-<span><span class="co">#&gt; $ n_totalnumber_hour &lt;dbl&gt; 3.870000, 22.000000, 50.000000, 46.000000, 6.000000…</span></span>
-<span><span class="co">#&gt; $ n_haul             &lt;dbl&gt; 2.004667, 11.000000, 25.000000, 23.000000, 3.000000…</span></span>
-<span><span class="co">#&gt; $ w_haul             &lt;dbl&gt; 50.116667, 2690.000000, 21200.000000, NA, 70.000000…</span></span>
-<span><span class="co">#&gt; $ w_hour             &lt;dbl&gt; 97.00000, 5380.00000, 42400.00000, NA, 140.00000, 2…</span></span>
-<span><span class="co">#&gt; $ n_measured         &lt;dbl&gt; NA, NA, NA, NA, 3, NA, NA, NA, 1, 121, NA, NA, NA, …</span></span>
-<span><span class="co">#&gt; $ p_females          &lt;dbl&gt; NA, NA, NA, NA, NA, NA, NA, NA, 1.0000000, NA, NA, …</span></span>
-<span><span class="co">#&gt; $ SpeciesValidity    &lt;chr&gt; "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "…</span></span></code></pre></div>
+<p>{obus} is an experimental R package for the ICES DATRAS trawl-survey data. Some of it may later move to a more official package.</p>
 <div class="section level2">
-<h2 id="what-it-looks-like">What it looks like<a class="anchor" aria-label="anchor" href="#what-it-looks-like"></a>
+<h2 id="the-data">The data<a class="anchor" aria-label="anchor" href="#the-data"></a>
 </h2>
-<p>The same few steps recur: <strong>get</strong> a table, <strong>add</strong> what you need, <strong>summarise</strong> it, and <strong>draw</strong> it. Every step returns an ordinary table, so you can stop and look at it, join it, or draw it yourself.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://einarhjorleifsson.github.io/obus/">obus</a></span><span class="op">)</span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://dplyr.tidyverse.org" class="external-link">dplyr</a></span><span class="op">)</span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://ggplot2.tidyverse.org" class="external-link">ggplot2</a></span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">hh</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/dr_con.html">dr_con</a></span><span class="op">(</span><span class="st">"HH"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">Survey</span> <span class="op">==</span> <span class="st">"NS-IBTS"</span>, <span class="va">Quarter</span> <span class="op">==</span> <span class="fl">1</span>, <span class="va">Gear</span> <span class="op">==</span> <span class="st">"GOV"</span>,</span>
-<span>         <span class="va">Year</span> <span class="op">&gt;=</span> <span class="fl">1984</span>, <span class="va">HaulValidity</span> <span class="op">==</span> <span class="st">"V"</span><span class="op">)</span></span></code></pre></div>
-<p>Mean catch per hour by year, with a 95% interval, for four species. Every haul counts, the ones that caught nothing included, and the species are named by their Latin names (or <code>Valid_Aphia</code> codes):</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">hh</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="reference/dr_summarise_cpue.html">dr_summarise_cpue</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Gadus morhua"</span>, <span class="st">"Melanogrammus aeglefinus"</span>,</span>
-<span>                      <span class="st">"Merlangius merlangus"</span>, <span class="st">"Clupea harengus"</span><span class="op">)</span>, <span class="va">Year</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
-<p><img src="reference/figures/README-simple-plot-1.png" alt="Mean numbers caught per hour by year, with 95 percent intervals, for four species in separate panels. Atlantic cod falls steadily from the mid-1980s to the 2020s. Haddock arrives in pulses. Whiting and herring fluctuate with no comparable trend."></p>
-<p>The same hauls, grouped by ICES rectangle instead, give the share of hauls that caught thornback ray:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">hh</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">Year</span> <span class="op">&gt;=</span> <span class="fl">2015</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="reference/dr_add_cell.html">dr_add_cell</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="reference/dr_summarise_occurrence.html">dr_summarise_occurrence</a></span><span class="op">(</span><span class="st">"Raja clavata"</span>, <span class="va">cell_lon</span>, <span class="va">cell_lat</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
-<p><img src="reference/figures/README-map-plot-1.png" alt="Map of the North Sea and the English Channel in one-degree by half-degree cells, coloured by the share of valid hauls that caught thornback ray. The share is highest in the southern North Sea and low elsewhere."></p>
-<p>The pieces:</p>
+<p>The data are parquet files, published as two releases of <a href="https://github.com/einarhjorleifsson/mimisbrunnur" class="external-link">mimisbrunnur</a>, built from the same download:</p>
+<ul>
+<li>
+<code>raw-v2026.12</code>: the DATRAS exchange tables as <a href="https://github.com/einarhjorleifsson/opus" class="external-link">{opus}</a> stores them, with ICES’s new field names and a data dictionary in each file.</li>
+<li>
+<code>tables-v2026.12</code>: what {obus} builds from them.</li>
+</ul>
 <table class="table">
 <colgroup>
-<col width="50%">
-<col width="50%">
+<col width="33%">
+<col width="33%">
+<col width="33%">
 </colgroup>
 <thead><tr>
-<th>step</th>
-<th>functions</th>
+<th>Release</th>
+<th>File</th>
+<th>What it holds</th>
 </tr></thead>
 <tbody>
 <tr>
-<td>get</td>
+<td>raw</td>
 <td>
-<code><a href="reference/dr_con.html">dr_con()</a></code>, <code><a href="reference/dr_con_raw.html">dr_con_raw()</a></code>, <code><a href="reference/dr_get.html">dr_get()</a></code>
+<code>HH</code>, <code>HL</code>, <code>CA</code>, <code>LT</code>
+</td>
+<td>haul, length, age and litter records</td>
+</tr>
+<tr>
+<td>raw</td>
+<td><code>datras-data-dict.html</code></td>
+<td>the data dictionary</td>
+</tr>
+<tr>
+<td>tables</td>
+<td>
+<code>HH</code>, <code>HL</code>, <code>CA</code>
+</td>
+<td>the raw tables plus a haul key, <code>.id</code>
 </td>
 </tr>
 <tr>
-<td>add</td>
+<td>tables</td>
+<td><code>HL_length</code></td>
+<td>numbers at length, per haul and species</td>
+</tr>
+<tr>
+<td>tables</td>
+<td><code>HL_summary</code></td>
+<td>totals per haul and species</td>
+</tr>
+<tr>
+<td>tables</td>
+<td><code>species</code></td>
+<td>species names, from WoRMS</td>
+</tr>
+<tr>
+<td>tables</td>
+<td><code>length_weight</code></td>
+<td>length–weight coefficients per species</td>
+</tr>
+<tr>
+<td>tables</td>
+<td><code>length_type_conversion</code></td>
+<td>factors between length types</td>
+</tr>
+<tr>
+<td>tables</td>
 <td>
-<code><a href="reference/dr_add_id.html">dr_add_id()</a></code>, <code><a href="reference/dr_add_length_cm.html">dr_add_length_cm()</a></code>, <code><a href="reference/dr_add_length_mid.html">dr_add_length_mid()</a></code>, <code><a href="reference/dr_add_catch.html">dr_add_catch()</a></code>, <code><a href="reference/dr_add_cell.html">dr_add_cell()</a></code>
+<code>hl_flag</code>, <code>hl_flag_code</code>
 </td>
+<td>HL records with issue codes, and what each code means</td>
 </tr>
 <tr>
-<td>build the catch tables</td>
+<td>tables</td>
 <td>
-<code><a href="reference/dr_HL_length.html">dr_hl_length()</a></code>, <code><a href="reference/dr_HL_summary.html">dr_hl_summary()</a></code>, <code><a href="reference/dr_HL_collapse.html">dr_hl_collapse()</a></code>
+<code>CPUEL</code>, <code>FL</code>
 </td>
-</tr>
-<tr>
-<td>summarise</td>
-<td>
-<code><a href="reference/dr_summarise_hauls.html">dr_summarise_hauls()</a></code>, <code><a href="reference/dr_summarise_occurrence.html">dr_summarise_occurrence()</a></code>, <code><a href="reference/dr_summarise_cpue.html">dr_summarise_cpue()</a></code>, <code><a href="reference/dr_summarise_length.html">dr_summarise_length()</a></code>
+<td>ICES’s CPUE-per-length and FlexFile products, as ICES serves them, plus <code>.id</code>
 </td>
-</tr>
-<tr>
-<td>draw</td>
-<td><code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot()</a></code></td>
-</tr>
-<tr>
-<td>weight from length</td>
-<td>
-<code><a href="reference/dr_add_length_tl.html">dr_add_length_tl()</a></code>, <code><a href="reference/dr_add_predicted_weight.html">dr_add_predicted_weight()</a></code>, <code><a href="reference/dr_compare_length_weight.html">dr_compare_length_weight()</a></code>
-</td>
-</tr>
-<tr>
-<td>use with {DATRAS}</td>
-<td><code><a href="reference/dr_get_datras.html">dr_get_datras()</a></code></td>
 </tr>
 </tbody>
 </table>
-<p>The summaries run on the lazy table and collect only the small result, so they give the same answer whether the hauls are on the server or already in memory. {ggplot2} cannot summarise a lazy table (it quietly collects every row first), which is why the work is done by the verbs and the drawing is the last step.</p>
+<p>A file’s address is the release address plus the file name, for example:</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a>https<span class="sc">:</span><span class="er">//</span>github.com<span class="sc">/</span>einarhjorleifsson<span class="sc">/</span>mimisbrunnur<span class="sc">/</span>releases<span class="sc">/</span>download<span class="sc">/</span>raw<span class="sc">-</span>v2026<span class="fl">.12</span><span class="sc">/</span>HH.parquet</span>
+<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a>https<span class="sc">:</span><span class="er">//</span>github.com<span class="sc">/</span>einarhjorleifsson<span class="sc">/</span>mimisbrunnur<span class="sc">/</span>releases<span class="sc">/</span>download<span class="sc">/</span>tables<span class="sc">-</span>v2026<span class="fl">.12</span><span class="sc">/</span>HL_summary.parquet</span></code></pre></div>
+<p>A new build is a new pair of releases. A release is never changed, so an analysis that names one can be repeated.</p>
+</div>
+<div class="section level2">
+<h2 id="without-obus">Without {obus}<a class="anchor" aria-label="anchor" href="#without-obus"></a>
+</h2>
+<p>The files need no special software. Any tool that reads parquet can open them.</p>
+<p>In R, <a href="https://github.com/apache/arrow/" class="external-link">arrow</a> reads a whole file into memory:</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">tables</span> <span class="op">&lt;-</span> <span class="st">"https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/tables-v2026.12"</span></span>
+<span><span class="va">hh</span> <span class="op">&lt;-</span> <span class="fu">arrow</span><span class="fu">::</span><span class="fu"><a href="https://arrow.apache.org/docs/r/reference/read_parquet.html" class="external-link">read_parquet</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">tables</span>, <span class="st">"HH.parquet"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">hh</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 151426     70</span></span></code></pre></div>
+<p><a href="https://github.com/cboettig/duckdbfs" class="external-link">duckdbfs</a> queries a file where it is, and <code><a href="https://dplyr.tidyverse.org/reference/compute.html" class="external-link">collect()</a></code> brings only the rows you ask for into memory:</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">duckdbfs</span><span class="fu">::</span><span class="fu"><a href="https://cboettig.github.io/duckdbfs/reference/open_dataset.html" class="external-link">open_dataset</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">tables</span>, <span class="st">"HL_summary.parquet"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">Survey</span> <span class="op">==</span> <span class="st">"NS-IBTS"</span>, <span class="va">Year</span> <span class="op">==</span> <span class="fl">2023</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/compute.html" class="external-link">collect</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://pillar.r-lib.org/reference/glimpse.html" class="external-link">glimpse</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="co">#&gt; Rows: 14,350</span></span>
+<span><span class="co">#&gt; Columns: 16</span></span>
+<span><span class="co">#&gt; $ .id                &lt;chr&gt; "NS-IBTS:2023:1:DK:26D4:GOV:89:20", "NS-IBTS:2023:1:GB-SCT:748S:GOV:40:…</span></span>
+<span><span class="co">#&gt; $ Survey             &lt;chr&gt; "NS-IBTS", "NS-IBTS", "NS-IBTS", "NS-IBTS", "NS-IBTS", "NS-IBTS", "NS-I…</span></span>
+<span><span class="co">#&gt; $ Year               &lt;int&gt; 2023, 2023, 2023, 2023, 2023, 2023, 2023, 2023, 2023, 2023, 2023, 2023,…</span></span>
+<span><span class="co">#&gt; $ Quarter            &lt;int&gt; 1, 1, 3, 1, 3, 3, 1, 1, 3, 1, 1, 3, 3, 3, 3, 1, 3, 3, 1, 3, 1, 1, 3, 1,…</span></span>
+<span><span class="co">#&gt; $ Valid_Aphia        &lt;int&gt; 126426, 127139, 127251, 126444, 150630, 127141, 126822, 127137, 127139,…</span></span>
+<span><span class="co">#&gt; $ latin              &lt;chr&gt; "Engraulis encrasicolus", "Limanda limanda", "Helicolenus dactylopterus…</span></span>
+<span><span class="co">#&gt; $ species            &lt;chr&gt; "anchovy", "common dab", "blackbelly rosefish", "Norway pout", "lesser …</span></span>
+<span><span class="co">#&gt; $ rank               &lt;chr&gt; "Species", "Species", "Species", "Species", "Species", "Species", "Spec…</span></span>
+<span><span class="co">#&gt; $ n_totalnumber      &lt;dbl&gt; 1.000000, 77.000000, 1.000000, 3.000000, 4.000000, 1.002333, 1.000000, …</span></span>
+<span><span class="co">#&gt; $ n_totalnumber_hour &lt;dbl&gt; 2.000000, 154.000000, 2.000000, 7.200000, 9.230769, 1.940000, 2.000000,…</span></span>
+<span><span class="co">#&gt; $ n_haul             &lt;dbl&gt; 1.000000, 77.000000, 1.000000, 3.000000, 4.000000, 1.002333, 1.000000, …</span></span>
+<span><span class="co">#&gt; $ w_haul             &lt;dbl&gt; 14.00000, 5003.00000, 70.00000, 34.16667, 58.00000, 206.15000, 83.00000…</span></span>
+<span><span class="co">#&gt; $ w_hour             &lt;dbl&gt; 28.0000, 10006.0000, 140.0000, 82.0000, 133.8462, 399.0000, 166.0000, 5…</span></span>
+<span><span class="co">#&gt; $ n_measured         &lt;dbl&gt; 1, 77, 1, NA, 4, NA, 1, 6, 82, 2, 45, 10, 1, 244, 0, NA, 8, 4, NA, 58, …</span></span>
+<span><span class="co">#&gt; $ p_females          &lt;dbl&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, 0.5000000, 0.4888889, NA, 1.0000000…</span></span>
+<span><span class="co">#&gt; $ SpeciesValidity    &lt;chr&gt; "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "0", "1", "1", "…</span></span></code></pre></div>
+<p>In Python, <code>pandas</code> (with <code>pyarrow</code>) reads a file from its address:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a></span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a>tables <span class="op">=</span> <span class="st">"https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/tables-v2026.12"</span></span>
+<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a>hh <span class="op">=</span> pd.read_parquet(<span class="ss">f"</span><span class="sc">{</span>tables<span class="sc">}</span><span class="ss">/HH.parquet"</span>)</span>
+<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a>ns_2023 <span class="op">=</span> pd.read_parquet(<span class="ss">f"</span><span class="sc">{</span>tables<span class="sc">}</span><span class="ss">/HL_summary.parquet"</span>,</span>
+<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a>                          filters<span class="op">=</span>[(<span class="st">"Survey"</span>, <span class="st">"=="</span>, <span class="st">"NS-IBTS"</span>), (<span class="st">"Year"</span>, <span class="st">"=="</span>, <span class="dv">2023</span>)])</span></code></pre></div>
+<p><code>pandas</code> downloads the whole file; <code>filters</code> only limits what it keeps.</p>
+</div>
+<div class="section level2">
+<h2 id="with-obus">With {obus}<a class="anchor" aria-label="anchor" href="#with-obus"></a>
+</h2>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># install.packages("remotes")</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"einarhjorleifsson/obus"</span><span class="op">)</span></span></code></pre></div>
+<p><code><a href="reference/dr_get.html">dr_get()</a></code> reads a table into memory, optionally for some surveys, years and quarters:</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://einarhjorleifsson.github.io/obus/">obus</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://dplyr.tidyverse.org" class="external-link">dplyr</a></span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">hh</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/dr_get.html">dr_get</a></span><span class="op">(</span><span class="st">"HH"</span>, survey <span class="op">=</span> <span class="st">"NS-IBTS"</span>, years <span class="op">=</span> <span class="fl">2023</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">hh</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 673  70</span></span></code></pre></div>
+<p><code><a href="reference/dr_con.html">dr_con()</a></code> opens a file from the tables release, and <code><a href="reference/dr_con_raw.html">dr_con_raw()</a></code> from the raw release. Both give a table that stays on the server until you <code><a href="https://dplyr.tidyverse.org/reference/compute.html" class="external-link">collect()</a></code> it:</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="reference/dr_con.html">dr_con</a></span><span class="op">(</span><span class="st">"HL_summary"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">Survey</span> <span class="op">==</span> <span class="st">"NS-IBTS"</span>, <span class="va">Year</span> <span class="op">==</span> <span class="fl">2023</span>, <span class="va">Quarter</span> <span class="op">==</span> <span class="fl">1</span>,</span>
+<span>         <span class="va">latin</span> <span class="op">==</span> <span class="st">"Gadus morhua"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">.id</span>, <span class="va">n_totalnumber</span>, <span class="va">w_haul</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/compute.html" class="external-link">collect</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="co">#&gt; # A tibble: 233 × 3</span></span>
+<span><span class="co">#&gt;    .id                                  n_totalnumber w_haul</span></span>
+<span><span class="co">#&gt;    &lt;chr&gt;                                        &lt;dbl&gt;  &lt;dbl&gt;</span></span>
+<span><span class="co">#&gt;  1 NS-IBTS:2023:1:DK:26D4:GOV:10:2                 40   7530</span></span>
+<span><span class="co">#&gt;  2 NS-IBTS:2023:1:GB-SCT:748S:GOV:33:33             4   6600</span></span>
+<span><span class="co">#&gt;  3 NS-IBTS:2023:1:NL:64T2:GOV:40E919:19             2    482</span></span>
+<span><span class="co">#&gt;  4 NS-IBTS:2023:1:NO:58G2:GOV:60014:14              1   1740</span></span>
+<span><span class="co">#&gt;  5 NS-IBTS:2023:1:GB-SCT:748S:GOV:57:57            35  62700</span></span>
+<span><span class="co">#&gt;  6 NS-IBTS:2023:1:SE:77SE:GOV:27:25                14   1260</span></span>
+<span><span class="co">#&gt;  7 NS-IBTS:2023:1:NO:58G2:GOV:60023:23              5   1960</span></span>
+<span><span class="co">#&gt;  8 NS-IBTS:2023:1:DK:26D4:GOV:152:35                1   1508</span></span>
+<span><span class="co">#&gt;  9 NS-IBTS:2023:1:GB-SCT:748S:GOV:38:38             1   1200</span></span>
+<span><span class="co">#&gt; 10 NS-IBTS:2023:1:GB-SCT:748S:GOV:25:25            14  68600</span></span>
+<span><span class="co">#&gt; # ℹ 223 more rows</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="read-more">Read more<a class="anchor" aria-label="anchor" href="#read-more"></a>
+</h2>
+<ul>
+<li>
+<a href="https://einarhjorleifsson.github.io/obus/articles/catch-tables.html">Two catch tables for DATRAS</a>: why HL needs reshaping, and what the two tables hold.</li>
+<li>
+<a href="https://einarhjorleifsson.github.io/obus/articles/building-the-tables.html">How the catch tables are built</a>: every step, from the raw records.</li>
+<li>
+<a href="https://einarhjorleifsson.github.io/obus/articles/plots.html">Plots from the catch tables</a>: abundance, length and maps in a few lines.</li>
+</ul>
 </div>
 </div>
   </main><aside class="col-md-3"><div class="links">

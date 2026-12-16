@@ -35,6 +35,8 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
 <li><a class="dropdown-item" href="../articles/catch-tables.html">Two catch tables for DATRAS</a></li>
+    <li><a class="dropdown-item" href="../articles/building-the-tables.html">How the catch tables are built</a></li>
+    <li><a class="dropdown-item" href="../articles/plots.html">Plots from the catch tables</a></li>
   </ul>
 </li>
       </ul>
@@ -69,8 +71,7 @@
     <div class="cell">
 <div class="sourceCode cell-code" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://einarhjorleifsson.github.io/obus/">obus</a></span><span class="op">)</span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://dplyr.tidyverse.org" class="external-link">dplyr</a></span><span class="op">)</span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://ggplot2.tidyverse.org" class="external-link">ggplot2</a></span><span class="op">)</span></span></code></pre></div>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://dplyr.tidyverse.org" class="external-link">dplyr</a></span><span class="op">)</span></span></code></pre></div>
 </div>
 <p><code>HL_length</code> and <code>HL_summary</code> are two tables that <a href="https://einarhjorleifsson.github.io/obus/">obus</a> derives from the DATRAS HL record. <code>HL_length</code> holds raised numbers at length, per haul and species. <code>HL_summary</code> holds one row per species in each haul, with the submitted totals beside the totals rebuilt from the lengths.</p>
 <p>Nearly every DATRAS analysis builds something like them first, in its own code, and HL’s layout makes that easy to get wrong. Published code, some of it from ICES’s own working groups, sums totals that are repeated on every row, takes the measured sub-sample for the catch, and counts rows as fish (<a href="#what-is-wrong-with-hl">below</a>). This article argues that ICES should build the two tables once and serve them next to CPUEL, so that nobody has to. Two results show the tables can carry that. Built from them alone, <a href="https://einarhjorleifsson.github.io/obus/">obus</a> computes CPUEL’s quantity for all 29 surveys, where ICES serves it for 8, and agrees with it on most counts where both exist. And <code>{DATRAS}</code> and <a href="https://tokami.github.io/DATRASextra/" class="external-link">DATRASextra</a> run on the tables unmodified and give the same stratified index to every digit. If ICES served these tables, <a href="https://github.com/einarhjorleifsson/obus" class="external-link"><code>{obus}</code></a> would not need to exist.</p>
@@ -862,81 +863,14 @@
 <span><span class="co">#&gt; 1 376507</span></span></code></pre></div>
 </div>
 <p>That is why there are two tables. A length table cannot hold a species that was never measured without inventing a measurement.</p>
-</section></section><section class="section level2"><h2 id="using-them">Using them<a class="anchor" aria-label="anchor" href="#using-them"></a>
-</h2>
-<section class="level2"><h3 id="a-cpue-index">A CPUE index<a class="anchor" aria-label="anchor" href="#a-cpue-index"></a>
-</h3>
-<p>Four decades of first-quarter catch rates in the North Sea, for four species, with an interval for every year:</p>
-<div class="cell">
-<div class="sourceCode cell-code" id="cb12"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">hauls</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/dr_con.html">dr_con</a></span><span class="op">(</span><span class="st">"HH"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">Survey</span> <span class="op">==</span> <span class="st">"NS-IBTS"</span>, <span class="va">Quarter</span> <span class="op">==</span> <span class="fl">1</span>, <span class="va">Gear</span> <span class="op">==</span> <span class="st">"GOV"</span>,</span>
-<span>         <span class="va">Year</span> <span class="op">&gt;=</span> <span class="fl">1984</span>, <span class="va">HaulValidity</span> <span class="op">==</span> <span class="st">"V"</span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">catch</span> <span class="op">&lt;-</span> <span class="va">hauls</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="../reference/dr_add_catch.html">dr_add_catch</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Gadus morhua"</span>, <span class="st">"Melanogrammus aeglefinus"</span>,</span>
-<span>                 <span class="st">"Merlangius merlangus"</span>, <span class="st">"Clupea harengus"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/compute.html" class="external-link">collect</a></span><span class="op">(</span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">catch</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">Year</span>, <span class="va">n_totalnumber_hour</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/stat_summary.html" class="external-link">stat_summary</a></span><span class="op">(</span>fun.data <span class="op">=</span> <span class="va">mean_cl_boot</span>, size <span class="op">=</span> <span class="fl">0.2</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/expand_limits.html" class="external-link">expand_limits</a></span><span class="op">(</span>y <span class="op">=</span> <span class="fl">0</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/facet_wrap.html" class="external-link">facet_wrap</a></span><span class="op">(</span><span class="op">~</span> <span class="va">latin</span>, scales <span class="op">=</span> <span class="st">"free_y"</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="cn">NULL</span>, y <span class="op">=</span> <span class="st">"Numbers per hour"</span><span class="op">)</span></span></code></pre></div>
-<div class="cell-output-display">
-<div>
-<figure><p><img src="catch-tables_files/figure-html/unnamed-chunk-17-1.png" width="768"></p>
-</figure>
-</div>
-</div>
-</div>
-<ul>
-<li>
-<code><a href="../reference/dr_add_catch.html">dr_add_catch()</a></code> reads <code>HL_summary</code> for the hauls passed in, writes a zero for each haul with no record of a species, and takes a total repeated across record types once. Only the result comes into memory: one row per haul and species.</li>
-<li>
-<code><a href="https://ggplot2.tidyverse.org/reference/stat_summary.html" class="external-link">stat_summary()</a></code> computes the index: the mean over hauls in each year, with a bootstrap interval (<code>mean_cl_boot</code>, which needs <a href="https://hbiostat.org/R/Hmisc/" class="external-link">Hmisc</a>). Catch per haul is mostly zeros and a few large hauls, and a bootstrap makes no assumption about that shape. Hauls with no known rate are dropped, with a warning.</li>
-<li>Nothing in the code deals with raising factors, <code>LengthCode</code> or <code>DataType</code>.</li>
-</ul>
-<p><code>n_totalnumber_hour</code> is the submitted total per hour. The length-based equivalent is <code>n_haul</code> divided by the haul duration in hours. For fish the two barely differ; for invertebrates they can differ a lot. <code>dr_summarise_cpue(hauls, species, Year) |&gt; autoplot()</code> does the same calculation in the database, with a normal-approximation interval. Either way, this is a mean over hauls, not a stratified index.</p>
-</section><section class="level2"><h3 id="biomass-from-lengths">Biomass from lengths<a class="anchor" aria-label="anchor" href="#biomass-from-lengths"></a>
-</h3>
-<p><code>w_haul</code> is the weight as reported. For a measured species, biomass can also be estimated from the lengths, class by class, which also gives biomass at length:</p>
-<div class="cell">
-<div class="sourceCode cell-code" id="cb13"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/dr_con.html">dr_con</a></span><span class="op">(</span><span class="st">"HL_length"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">.id</span> <span class="op">==</span> <span class="st">"NS-IBTS:2017:3:DK:26D4:GOV:68:33"</span>, <span class="va">Valid_Aphia</span> <span class="op">==</span> <span class="fl">126425</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/compute.html" class="external-link">collect</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="../reference/dr_add_length_mid.html">dr_add_length_mid</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="../reference/dr_add_predicted_weight.html">dr_add_predicted_weight</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/summarise.html" class="external-link">summarise</a></span><span class="op">(</span>fish <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">n_haul</span><span class="op">)</span>, estimated_grams <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">w_haul_pred</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; # A tibble: 1 × 2</span></span>
-<span><span class="co">#&gt;      fish estimated_grams</span></span>
-<span><span class="co">#&gt;     &lt;dbl&gt;           &lt;dbl&gt;</span></span>
-<span><span class="co">#&gt; 1 467.824        5885.034</span></span></code></pre></div>
-</div>
-<p>The estimate uses length–weight coefficients from outside the submission, so it differs from the weighed figure; here it is about four fifths of it. <code><a href="../reference/dr_compare_length_weight.html">dr_compare_length_weight()</a></code> compares the two across a survey.</p>
-</section><section class="level2"><h3 id="proportion-female">Proportion female<a class="anchor" aria-label="anchor" href="#proportion-female"></a>
-</h3>
-<p><code>HL_summary</code>’s <code>p_females</code> comes from <code>HL_length</code>:</p>
-<div class="cell">
-<div class="sourceCode cell-code" id="cb14"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/dr_con.html">dr_con</a></span><span class="op">(</span><span class="st">"HL_length"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">group_by</a></span><span class="op">(</span><span class="va">.id</span>, <span class="va">Valid_Aphia</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/summarise.html" class="external-link">summarise</a></span><span class="op">(</span></span>
-<span>    p_females <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">n_haul</span><span class="op">[</span><span class="va">SpeciesSex</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"F"</span>, <span class="st">"B"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span> <span class="op">/</span></span>
-<span>                <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">n_haul</span><span class="op">[</span><span class="va">SpeciesSex</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"F"</span>, <span class="st">"M"</span>, <span class="st">"B"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span>,</span>
-<span>    .groups <span class="op">=</span> <span class="st">"drop"</span></span>
-<span>  <span class="op">)</span></span></code></pre></div>
-</div>
-<p>Sex codes are kept as reported. <code>B</code> (berried) is not merged into <code>F</code>, and <code>U</code> (examined, undetermined) stays separate from <code>NA</code> (not examined).</p>
+<p><a href="plots.html">Plots from the catch tables</a> shows the tables in use, and <a href="building-the-tables.html">How the catch tables are built</a> gives every step of the build.</p>
 </section></section><section class="section level2"><h2 id="the-same-calculation-as-cpuel-and-where-the-numbers-differ">Checked against CPUEL and {DATRAS}<a class="anchor" aria-label="anchor" href="#the-same-calculation-as-cpuel-and-where-the-numbers-differ"></a>
 </h2>
 <section class="level2"><h3 id="cpuel">CPUEL<a class="anchor" aria-label="anchor" href="#cpuel"></a>
 </h3>
 <p>CPUEL, ICES’s catch per unit effort at length <span class="citation" data-cites="ices2021units">(<a href="#ref-ices2021units" role="doc-biblioref">ICES Data Centre – DATRAS 2021</a>)</span>, gives numbers per hour by haul, species and length class. ICES serves it for 8 surveys:</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cpuel</span> <span class="op">&lt;-</span> <span class="fu">duckdbfs</span><span class="fu">::</span><span class="fu"><a href="https://cboettig.github.io/duckdbfs/reference/open_dataset.html" class="external-link">open_dataset</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span></span>
 <span>  <span class="st">"https://github.com/einarhjorleifsson/mimisbrunnur/releases/download/"</span>,</span>
 <span>  <span class="st">"tables-v2026.12/CPUEL.parquet"</span><span class="op">)</span><span class="op">)</span></span>
@@ -948,7 +882,7 @@
 </div>
 <p>CPUEL’s content is one <code><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">group_by()</a></code> away from <code>HL_length</code>, for any survey:</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cpuel_like</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/dr_con.html">dr_con</a></span><span class="op">(</span><span class="st">"HL_length"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">Survey</span> <span class="op">==</span> <span class="st">"NS-IBTS"</span>, <span class="va">Year</span> <span class="op">==</span> <span class="fl">2023</span>, <span class="va">Quarter</span> <span class="op">==</span> <span class="fl">1</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">group_by</a></span><span class="op">(</span><span class="va">.id</span>, <span class="va">Valid_Aphia</span>, <span class="va">length_mm</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -957,13 +891,13 @@
 <span><span class="co">#&gt; # A tibble: 3 × 4</span></span>
 <span><span class="co">#&gt;   .id                                 Valid_Aphia length_mm    n_hour</span></span>
 <span><span class="co">#&gt;   &lt;chr&gt;                                     &lt;int&gt;     &lt;int&gt;     &lt;dbl&gt;</span></span>
-<span><span class="co">#&gt; 1 NS-IBTS:2023:1:NO:58G2:GOV:60048:48      126437       330 63.444   </span></span>
-<span><span class="co">#&gt; 2 NS-IBTS:2023:1:NO:58G2:GOV:60049:49      140270        95  3.411158</span></span>
-<span><span class="co">#&gt; 3 NS-IBTS:2023:1:NO:58G2:GOV:60049:49      126426       150  9.473684</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 NS-IBTS:2023:1:NO:58G2:GOV:60049:49      126425       120  3.157895</span></span>
+<span><span class="co">#&gt; 2 NS-IBTS:2023:1:NO:58G2:GOV:60016:16      126716       150  4       </span></span>
+<span><span class="co">#&gt; 3 NS-IBTS:2023:1:NO:58G2:GOV:60017:17      126437       350 44.42</span></span></code></pre></div>
 </div>
 <p>The comparison below takes every non-zero CPUEL record and looks for the same haul, species and length in <code>HL_length</code>. It uses valid hauls whose six-field CPUEL key names exactly one haul, and years up to the last one CPUEL covers for each survey. Each calculation batch (<code>Cal_DateID</code>) is compared on its own.</p>
 <div class="cell">
-<details class="code-fold"><summary>The comparison, all surveys at once</summary><div class="sourceCode cell-code" id="cb17"><pre class="downlit sourceCode r">
+<details class="code-fold"><summary>The comparison, all surveys at once</summary><div class="sourceCode cell-code" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cutoff</span> <span class="op">&lt;-</span> <span class="va">cpuel</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">CPUE_number_per_hour</span> <span class="op">&gt;</span> <span class="fl">0</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">group_by</a></span><span class="op">(</span><span class="va">Survey</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/summarise.html" class="external-link">summarise</a></span><span class="op">(</span>cutoff <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="va">Year</span>, na.rm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>, .groups <span class="op">=</span> <span class="st">"drop"</span><span class="op">)</span></span>
 <span><span class="va">comparable</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/dr_con.html">dr_con</a></span><span class="op">(</span><span class="st">"HH"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -1023,7 +957,7 @@
 <strong>Zeros.</strong> 47% of CPUEL’s rows are zeros. A zero requires a decision about which species were looked for in a haul, and that is the survey’s decision. <code>HL_length</code> adds no zeros, which is what lets it cover every survey. Adding them takes a few lines, with a species list you choose:</li>
 </ul>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">hauls_q</span> <span class="op">&lt;-</span> <span class="va">cpuel_like</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/distinct.html" class="external-link">distinct</a></span><span class="op">(</span><span class="va">.id</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/compute.html" class="external-link">collect</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">species</span> <span class="op">&lt;-</span> <span class="va">cpuel_like</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/distinct.html" class="external-link">distinct</a></span><span class="op">(</span><span class="va">Valid_Aphia</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/compute.html" class="external-link">collect</a></span><span class="op">(</span><span class="op">)</span>    <span class="co"># your choice</span></span>
 <span></span>
@@ -1050,7 +984,7 @@
 </h3>
 <p><code>HL_length</code> reproduces the <code>{DATRAS}</code> package’s own <code>Count</code> <span class="citation" data-cites="kristensen2023datraspkg">(<a href="#ref-kristensen2023datraspkg" role="doc-biblioref">Kristensen and Berg 2023</a>)</span> for every species and survey in the archive; no cell differs by as much as half a fish. One difference is deliberate. Where <code>SubsamplingFactor</code> is missing, <code>{DATRAS}</code> assumes 1 and <a href="https://einarhjorleifsson.github.io/obus/">obus</a> returns <code>NA</code>, because ICES makes the field mandatory:</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/dr_con.html">dr_con</a></span><span class="op">(</span><span class="st">"HL_length"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/summarise.html" class="external-link">summarise</a></span><span class="op">(</span>rows <span class="op">=</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/context.html" class="external-link">n</a></span><span class="op">(</span><span class="op">)</span>, no_raised_number <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">n_haul</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/compute.html" class="external-link">collect</a></span><span class="op">(</span><span class="op">)</span></span>
@@ -1166,10 +1100,6 @@
 </tbody>
 </table>
 <p>If ICES adopts tables of this shape, which columns stay is for the survey working groups, the Data Centre and the assessment groups to settle together. Each column costs interface rather than storage: all of <code>HL_length</code> is under 200 MB.</p>
-</section><section class="level2"><h3 id="the-haul-identifier--id">The haul identifier <code>.id</code>
-<a class="anchor" aria-label="anchor" href="#the-haul-identifier--id"></a>
-</h3>
-<p><code>.id</code> is <a href="https://einarhjorleifsson.github.io/obus/">obus</a>’s, not ICES’s. It joins the eight fields ICES uses to identify a haul with <code>:</code>, for example <code>BITS:1991:1:DE:06S1:H20:33:28</code> (<code>Survey:Year:Quarter:Country:Platform:Gear:StationName:HaulNumber</code>). A missing field is written <code>"NA"</code>, so <code>.id</code> always splits back into eight fields and matches <code>{DATRAS}</code>’s <code>haul.id</code> byte for byte. It is <code>"NA"</code> and not <code>-9</code> because the archive holds the field as missing. <code><a href="../reference/dr_add_id.html">dr_add_id()</a></code> accepts current field names only; rename a legacy table with <code><a href="https://rdrr.io/pkg/opus/man/op_rename.html" class="external-link">opus::op_rename()</a></code> first.</p>
 </section><section class="level2"><h3 id="records-that-cannot-be-read-one-way">Records that cannot be read one way<a class="anchor" aria-label="anchor" href="#records-that-cannot-be-read-one-way"></a>
 </h3>
 <p>Some records allow two readings: a total that may belong to the species or to one sex, a raising factor below 1, a length distribution submitted twice. Records with a suspect or unexplained flag make up 2.6% of <code>HL_summary</code>. Each case has a rule in the build and a code in <a href="https://einarhjorleifsson.github.io/obus/">obus</a>’s <code>hl_flag</code> table; <code>hl_flag_code</code> says what each code means and what kind of thing it records (<code>property</code>, <code>intrinsic</code>, <code>suspect</code> or <code>unexplained</code>).</p>
@@ -1180,7 +1110,7 @@
 <p>Every field name in <a href="https://einarhjorleifsson.github.io/obus/">obus</a> is ICES’s. ICES is renaming DATRAS’s fields table by table, and publishes the old-to-new pairs in two places: the <code>getDatrasFieldList</code> web-service operation, and the December 2024 <em>DATRAS New Headers Lookup</em> <span class="citation" data-cites="ices2024newheaders">(<a href="#ref-ices2024newheaders" role="doc-biblioref">ICES Data Centre – DATRAS 2024</a>)</span>. HL is served under the new names; HH, CA and LT are still served under the old ones. The raw archive and every <a href="https://einarhjorleifsson.github.io/obus/">obus</a> table use the new names.</p>
 <p><a href="https://github.com/einarhjorleifsson/opus" class="external-link">opus</a> checks ICES’s pairs against the names each operation returns, and stores the result in every parquet file, so the crosswalk always describes the data it ships with:</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode cell-code" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">xw</span> <span class="op">&lt;-</span> <span class="fu">opus</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/opus/man/op_crosswalk.html" class="external-link">op_crosswalk</a></span><span class="op">(</span><span class="st">"HL"</span><span class="op">)</span></span>
 <span><span class="va">xw</span></span>
 <span><span class="co">#&gt;             old_name              new_name</span></span>
@@ -1215,21 +1145,6 @@
 <span><span class="co">#&gt; 29       Valid_Aphia           Valid_Aphia</span></span></code></pre></div>
 </div>
 <p><code>DateofCalculation</code> and <code>Valid_Aphia</code> appear unrenamed, because neither ICES list documents them. Two pairs need care. <code>LenMeasType</code> becomes <code>LengthType</code>, which records the measurement convention, not a unit. Legacy <code>Sex</code> becomes <code>SpeciesSex</code> in HL and <code>IndividualSex</code> in CA, two different measurements, which is why <a href="https://einarhjorleifsson.github.io/obus/">obus</a> has no single <code>sex</code> column.</p>
-</section><section class="level2"><h3 id="r-and-sql-disagree-about-na">R and SQL disagree about <code>NA</code>
-<a class="anchor" aria-label="anchor" href="#r-and-sql-disagree-about-na"></a>
-</h3>
-<p><a href="https://einarhjorleifsson.github.io/obus/">obus</a> runs the same code on data frames (the tests) and in DuckDB (the build). The two differ in four places, and each once produced a wrong number:</p>
-<ul>
-<li>
-<strong>Joins.</strong> SQL never matches <code>NULL</code> to <code>NULL</code>, so a lazy join drops rows with an <code>NA</code> key. <code>SpeciesSex</code> is <code>NA</code> in 55% of HL. Joins on such keys use <code>na_matches = "na"</code>.</li>
-<li>
-<strong>Sums over an all-<code>NA</code> group.</strong> <code>sum(x, na.rm = TRUE)</code> is <code>0</code> in R and <code>NULL</code> in SQL. Every aggregation counts its non-<code>NA</code> values and returns <code>NA</code> when there are none.</li>
-<li>
-<strong>Self-reference in <code><a href="https://dplyr.tidyverse.org/reference/summarise.html" class="external-link">summarise()</a></code>.</strong> dplyr lets a later expression see a column replaced earlier in the same <code><a href="https://dplyr.tidyverse.org/reference/summarise.html" class="external-link">summarise()</a></code>; SQL always sees the source column. <code><a href="../reference/dr_HL_length.html">dr_hl_length()</a></code> renames before aggregating.</li>
-<li>
-<strong><code><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste()</a></code> with <code>NA</code>.</strong> R writes <code>"NA"</code>; DuckDB’s <code>CONCAT_WS()</code> drops the field. <code><a href="../reference/dot-dr_concat_ws.html">.dr_concat_ws()</a></code> substitutes <code>"NA"</code> first, so <code>.id</code> comes out the same on both.</li>
-</ul>
-<p>The eager tests and the lazy build catch these together; neither does alone.</p>
 </section><section class="level2"><h3 id="how-this-article-was-made">How this article was made<a class="anchor" aria-label="anchor" href="#how-this-article-was-made"></a>
 </h3>
 <p>Every number in the text is computed from the published tables when the page is rendered, by the code shown. The two <code>{DATRAS}</code> harnesses are the exception, and their results carry the date of their last run. Claims meant to outlast a growing archive are written as <em>only</em>, <em>never</em> or <em>exactly one</em>, so a claim that stops being true is a finding.</p>
