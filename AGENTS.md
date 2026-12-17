@@ -179,7 +179,12 @@ plain tibble, and the last draws it. Each rule that can be checked is a test in
 - **dplyr verbs only, lazy or in memory, identical results** (Principle 6). The
   exported functions and the book contain no SQL. The verbs aggregate in DuckDB,
   collect the small summary, and compute intervals in R from counts and sums
-  (Wilson for occurrence; a normal approximation floored at 0 for CPUE).
+  (Wilson for occurrence; a normal approximation floored at 0 for CPUE). The
+  one exception is `dr_summarise_cpue(interval = "bootstrap")`, which needs
+  each haul's rate and collects the non-zero ones (DATRAS is not big data). It
+  resamples every group from one fixed seed, after sorting its rates, so a
+  group's interval depends only on its own hauls and is the same lazy and in
+  memory; the session's random state is restored.
 - **No custom stat or geom.** `ggplot(lazy_tbl)` silently collects every row and
   ggplot2's stats run after that, so nothing can aggregate in the database
   through ggplot2. `fortify.tbl_lazy` therefore aborts with a pointer to the
@@ -196,11 +201,33 @@ plain tibble, and the last draws it. Each rule that can be checked is a test in
 - **Zeros:** `dr_add_catch(zeros = "hauls")` is literal (every haul passed in);
   `"reported"` is ICES's product rule (the species reported in that survey, year
   and quarter; DATRAS FAQ). The species list is always the caller's explicit
-  argument; obus never guesses what was looked for.
+  argument; obus never guesses what was looked for. An absent species is a
+  zero only where the same measure is defined for a caught one, by the catch
+  tables' own rules, and `NA` elsewhere: a rate needs `DataType` C or a positive
+  `HaulDuration`, a C haul's per-haul figure needs a positive duration. Both are
+  read from HH by `.id`, so the haul table passed in may be pared down. Whether
+  a haul enters a mean is therefore decided by the haul, never by its catch;
+  otherwise a haul with an unknown duration enters only when it caught nothing.
+  `dr_summarise_cpue()` and `dr_summarise_length()` leave such hauls out of the
+  mean and keep them in `n_hauls`. A haul that caught the species but whose
+  value is unknown (a record with no value, or lengths whose
+  `SubsamplingFactor` was never submitted) likewise leaves that species' mean
+  rather than counting as zero. Occurrence needs no duration and counts every
+  haul. BITS's no-oxygen stations (`HaulValidity` N) are zero catches by ICES's
+  design, towed or not, and count as zeros, as in ICES's BITS index; the caller
+  filters on `HaulValidity`.
 - **`dr_add_catch()` reads `HL_summary`.** It carries both routes to a haul
   total — `n_totalnumber` and `n_totalnumber_hour` (as submitted), `n_haul`
   (from the length frequencies) — and does not reconcile them (see "The catch
   tables").
+- **Checks report, never repair.** A `dr_check_*()` verb returns one row per
+  tested unit, failed or not (`check`, the unit's key, `Survey`, `Year`,
+  `Quarter`, `Country`, `observed`, `threshold`, `pass`), so a share has its
+  denominator; `pass` is `NA` where the check does not apply.
+  `dr_summarise_checks()` gives tested, failed and share by any grouping, and
+  `autoplot()` draws it. A check whose unit is a haul or a haul and species takes
+  the hauls as `data`, as the summaries do, and reads its other tables from
+  `dr_con()`.
 - `dr_add_length_tl()` and `dr_hl_collapse()` stay exported: the book and the
   catch-tables article use them.
 - `dr_con()` caches its handles, so repeated calls are fast; the first call in a
@@ -251,7 +278,7 @@ plain tibble, and the last draws it. Each rule that can be checked is a test in
   source of settled fact. Left out on purpose, and reintroduced only when
   something real needs them: `dr_settypes()`/`dr_translate()`,
   `dr_HL_standardised()`, `dr_add_record_type()`, `dr_add_starttime()`, the areas
-  and shapes lookups, the `dr_check_*` family, and the swept-area family
+  and shapes lookups, and the swept-area family
   (`obus_retired/R/dr_swept_area.R`), which waits on a choice of method
   (`TODO.md`). A name from those lists describes retired code, not something
   callable.
@@ -428,6 +455,14 @@ not bit-identical, because some `NumberAtLength` values are fractional.
 - Most code in the mined corpus adds a hard-coded `+0.5`, right only for 1 cm
   classes and used for mean lengths and age-length keys, never for predicted
   weight. DATRASextra's width-aware version is off by one class (`TODO.md`).
+- **`dr_summarise_length(coarse = "spread")` is the one place obus infers below
+  the measured resolution**, and only for display. A class wider than 1 cm
+  (5 cm: some countries in NS-IBTS, mostly before 2002) is spread evenly over
+  the 1 cm classes it covers, which removes the comb such classes draw beside
+  1 cm ones and assumes the fish are spread evenly within the class. It is opt-in, totals per group
+  do not move, and the result says where it was assumed (`share_spread`, and a
+  caption in `autoplot()`). The published tables and `dr_hl_collapse()` never
+  do this; the collapse refuses to merge widths.
 
 ------------------------------------------------------------------------
 
@@ -561,6 +596,11 @@ reference index in `_pkgdown.yml`; this is the map, not a second copy of it.
   testable on synthetic tables.
 - `dr_length_weight.R`, `dr_resolve.R` — length-weight, and the shared cascade
   primitive (eager and lazy).
+- `dr_check.R` — the checks behind the book's data-issues register, and their summary.
+  Their codes, kinds and what they affect are in `inst/check_code.csv`, which
+  takes `hl_flag_code.csv`'s columns and adds `family`, `unit` and `entry` (the
+  article's anchor); a check that emits a code the table does not document is
+  an error. The plan for the rest is `PLAN-check-functions.md`.
 - `dr_get_datras.R` — the adapter to {DATRAS}; a pure reshape split from the
   fetch so it is testable offline.
 - `deprecated.R` — the old names, which warn and delegate to internal copies.

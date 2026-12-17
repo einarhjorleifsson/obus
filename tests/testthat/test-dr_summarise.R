@@ -2,7 +2,7 @@
 # of helper-catch.R; an online block compares them with a hand-built route
 # through the published tables.
 
-catch <- function() .dr_catch(hauls(), species(), source = catch_source())
+catch <- function() .dr_catch(hauls(), species(), source = catch_source(), hh = hh_source())
 
 # Alpha: 2000 -> h1, h2 caught of 3 hauls; 2001 -> h4 of 3.
 # Beta : 2000 -> none of 3;                2001 -> h5 of 3.
@@ -44,6 +44,35 @@ test_that("cpue is the mean per haul, zeros included, over hauls with a known ra
   expect_equal(a$cpue[a$Year == 2001], 8 / 3)
   expect_true(all(x$lower >= 0))
   expect_true(all(x$lower <= x$cpue & x$cpue <= x$upper, na.rm = TRUE))
+})
+
+test_that("whether a haul enters the cpue mean does not depend on its catch", {
+  # d1 an ordinary haul; d2 and d3 have no duration, one with the species and
+  # one without; d4 and d5 report rates (DataType C) with no duration
+  hauls <- data.frame(.id = paste0("d", 1:5), Year = 2000L, stringsAsFactors = FALSE)
+  hh <- data.frame(.id = hauls$.id, DataType = c("R", "R", "R", "C", "C"),
+                   HaulDuration = c(30L, 0L, 0L, 0L, NA), stringsAsFactors = FALSE)
+  src <- data.frame(.id = c("d1", "d2", "d5"), Valid_Aphia = 1L, SpeciesValidity = "1",
+                    n_totalnumber = c(3, 2, NA), n_totalnumber_hour = c(6, NA, 4),
+                    n_haul = c(3, 2, NA), w_haul = c(30, 20, NA), w_hour = c(60, NA, 40),
+                    stringsAsFactors = FALSE)
+  check <- function(ct) {
+    x <- .dr_cpue(ct, Year, conf = 0.95)
+    # d2 and d3 are both left out; d4 is a zero rate, as C reports one
+    expect_equal(x$cpue, (6 + 0 + 4) / 3)
+    expect_equal(x$n_hauls, 5)
+    o <- .dr_occurrence(ct, Year, conf = 0.95)
+    expect_equal(c(o$n_hauls, o$n_present), c(5, 3))
+  }
+  sp <- species()[1, ]
+  check(.dr_catch(hauls, sp, source = src, hh = hh))
+
+  skip_if_not_installed("duckdb")
+  con <- DBI::dbConnect(duckdb::duckdb())
+  withr::defer(DBI::dbDisconnect(con, shutdown = TRUE))
+  check(.dr_catch(dplyr::copy_to(con, hauls, "hauls"), dplyr::copy_to(con, sp, "species"),
+                  source = dplyr::copy_to(con, src, "catch"),
+                  hh = dplyr::copy_to(con, hh, "hh")))
 })
 
 test_that("a species never caught has cpue 0 and no spread", {
@@ -106,12 +135,68 @@ hl_length <- function() {
 
 test_that("numbers at length merge fine classes to whole centimetres and divide by hauls", {
   sp <- species()[species()$latin == "Alpha alpha", ]
-  x <- .dr_length(hauls(), sp, hl_length(), Year)
+  x <- .dr_length(hauls(), sp, hl_length(), Year, hh = hh_source())
   # 2000: 10.0 and 10.5 both fall in the 10 cm class: (4 + 2) / 3 hauls
   expect_equal(x$length_cm, c(10, 10))
   expect_equal(x$n_hour, c(2, 2))
   expect_equal(x$n_hauls, c(3, 3))
   expect_equal(attr(x, "statistic"), "length")
+})
+
+test_that("whether a haul enters numbers at length does not depend on its catch", {
+  # d1 an ordinary haul; d2 and d3 have no duration, one with the species and
+  # one without; d4 and d5 report rates (DataType C) with no duration; d6 has a
+  # duration but no DataType to say how its lengths were recorded
+  hauls <- data.frame(.id = paste0("d", 1:6), Year = 2000L, stringsAsFactors = FALSE)
+  hh <- data.frame(.id = hauls$.id, DataType = c("R", "R", "R", "C", "C", "-9"),
+                   HaulDuration = c(30L, 0L, 0L, 0L, NA, 30L), stringsAsFactors = FALSE)
+  hl <- data.frame(.id = c("d1", "d2", "d5"), latin = "Alpha alpha", Valid_Aphia = 1L,
+                   length_cm = 10, n_hour = c(6, NA, 4), stringsAsFactors = FALSE)
+  sp <- species()[1, ]
+  check <- function(x) {
+    # d2, d3 and d6 are left out; d4 is a zero
+    expect_equal(x$n_hour, (6 + 0 + 4) / 3)
+    expect_equal(x$n_hauls, 6)
+  }
+  check(.dr_length(hauls, sp, hl, Year, hh = hh))
+
+  skip_if_not_installed("duckdb")
+  con <- DBI::dbConnect(duckdb::duckdb())
+  withr::defer(DBI::dbDisconnect(con, shutdown = TRUE))
+  check(.dr_length(dplyr::copy_to(con, hauls, "hauls"), sp, dplyr::copy_to(con, hl, "hl"),
+                   Year, hh = dplyr::copy_to(con, hh, "hh")))
+})
+
+test_that("a species caught with no rate at any length leaves that species' mean", {
+  # e2 caught Alpha but has no rate at any length (no SubsamplingFactor); e1
+  # has one rated and one unrated class; Beta is caught in e3 only
+  hauls <- data.frame(.id = paste0("e", 1:4), Year = 2000L, stringsAsFactors = FALSE)
+  hh <- data.frame(.id = hauls$.id, DataType = "R", HaulDuration = 30L,
+                   stringsAsFactors = FALSE)
+  hl <- data.frame(.id = c("e1", "e1", "e2", "e2", "e3"),
+                   latin = c(rep("Alpha alpha", 4), "Beta beta"),
+                   Valid_Aphia = c(1L, 1L, 1L, 1L, 2L),
+                   length_cm = c(10, 11, 10, 12, 10), n_hour = c(6, NA, NA, NA, 3),
+                   stringsAsFactors = FALSE)
+  check <- function(x) {
+    x <- as.data.frame(x)
+    a <- x[x$latin == "Alpha alpha", ]
+    # e2 leaves Alpha's mean: 6 / 3 hauls; e1 still counts; the 11 and 12 cm
+    # classes have no rated fish and no row
+    expect_equal(a$length_cm, 10)
+    expect_equal(a$n_hour, 6 / 3)
+    b <- x[x$latin == "Beta beta", ]
+    # e2 is a zero for Beta, which it did not catch
+    expect_equal(b$n_hour, 3 / 4)
+    expect_equal(x$n_hauls, c(4, 4))
+  }
+  check(.dr_length(hauls, species(), hl, Year, hh = hh))
+
+  skip_if_not_installed("duckdb")
+  con <- DBI::dbConnect(duckdb::duckdb())
+  withr::defer(DBI::dbDisconnect(con, shutdown = TRUE))
+  check(.dr_length(dplyr::copy_to(con, hauls, "hauls"), species(), dplyr::copy_to(con, hl, "hl"),
+                   Year, hh = dplyr::copy_to(con, hh, "hh")))
 })
 
 test_that("lazy and in-memory hauls give the same numbers at length", {
@@ -120,8 +205,9 @@ test_that("lazy and in-memory hauls give the same numbers at length", {
   withr::defer(DBI::dbDisconnect(con, shutdown = TRUE))
   sp <- species()[species()$latin == "Alpha alpha", ]
   lz <- .dr_length(dplyr::copy_to(con, hauls(), "hauls"), sp,
-                   dplyr::copy_to(con, hl_length(), "hl"), Year)
-  eg <- .dr_length(hauls(), sp, hl_length(), Year)
+                   dplyr::copy_to(con, hl_length(), "hl"), Year,
+                   hh = dplyr::copy_to(con, hh_source(), "hh"))
+  eg <- .dr_length(hauls(), sp, hl_length(), Year, hh = hh_source())
   expect_equal(as.data.frame(lz), as.data.frame(eg), ignore_attr = TRUE)
 })
 
@@ -131,7 +217,8 @@ test_that("lazy and in-memory catch give the same occurrence and cpue", {
   withr::defer(DBI::dbDisconnect(con, shutdown = TRUE))
   lz_catch <- .dr_catch(dplyr::copy_to(con, hauls(), "hauls"),
                         dplyr::copy_to(con, species(), "species"),
-                        source = dplyr::copy_to(con, catch_source(), "catch"))
+                        source = dplyr::copy_to(con, catch_source(), "catch"),
+                        hh = dplyr::copy_to(con, hh_source(), "hh"))
   expect_equal(as.data.frame(.dr_occurrence(lz_catch, Year, conf = 0.95)),
                as.data.frame(.dr_occurrence(catch(), Year, conf = 0.95)),
                ignore_attr = TRUE)
@@ -174,4 +261,126 @@ test_that("occurrence and cpue agree with a hand-built route through HL_summary"
   # the same call on hauls already in memory gives the same numbers
   occ_e <- dr_summarise_occurrence(dplyr::collect(hh), "Raja clavata", Year)
   expect_equal(as.data.frame(occ_e), as.data.frame(occ), ignore_attr = TRUE)
+})
+
+# ---- the bootstrap interval ------------------------------------------------------------
+
+# A catch table as .dr_cpue() reads it: one row per haul and species.
+rates <- function(year, rate, id = paste0(year, "-", seq_along(rate))) {
+  data.frame(.id = id, Year = year, latin = "Alpha alpha",
+             n_totalnumber_hour = rate, stringsAsFactors = FALSE)
+}
+
+test_that("the bootstrap resamples every haul in the mean, zeros included", {
+  # two hauls, 0 and 10: resampled means 0, 5 and 10, a quarter at each end
+  x <- .dr_cpue(rates(1L, c(0, 10)), Year, conf = 0.95, interval = "bootstrap")
+  expect_equal(c(x$lower, x$upper), c(0, 10))
+  # three hauls, 0, 0 and 9: a mean of 9 has chance 1/27, beyond the 97.5% point
+  y <- .dr_cpue(rates(1L, c(0, 0, 9)), Year, conf = 0.95, interval = "bootstrap")
+  expect_equal(c(y$lower, y$upper), c(0, 9))
+  expect_equal(y$cpue, 3)
+})
+
+test_that("the bootstrap gives NA below two hauls and zero where none caught it", {
+  x <- .dr_cpue(rbind(rates(1L, 7), rates(2L, c(0, 0, 0))), Year,
+                conf = 0.95, interval = "bootstrap")
+  expect_equal(x$lower, c(NA, 0))
+  expect_equal(x$upper, c(NA, 0))
+  # the normal interval says the same
+  n <- .dr_cpue(rbind(rates(1L, 7), rates(2L, c(0, 0, 0))), Year, conf = 0.95)
+  expect_equal(n$lower, x$lower)
+  expect_equal(n$upper, x$upper)
+})
+
+test_that("the bootstrap is the same every time and leaves the random state alone", {
+  ct <- rbind(rates(1L, c(0, 3, 0, 12, 1, 0, 40)), rates(2L, c(5, 0, 0, 2)))
+  set.seed(42)
+  before <- stats::runif(1)
+  set.seed(42)
+  kinds <- RNGkind()
+  a <- .dr_cpue(ct, Year, conf = 0.95, interval = "bootstrap")
+  expect_identical(stats::runif(1), before)
+  expect_identical(RNGkind(), kinds)
+  b <- .dr_cpue(ct, Year, conf = 0.95, interval = "bootstrap")
+  expect_identical(a, b)
+  expect_true(all(a$lower >= 0))
+  expect_true(all(a$lower <= a$cpue & a$cpue <= a$upper))
+})
+
+test_that("a group's bootstrap interval does not depend on the other groups", {
+  y1 <- rates(1L, c(0, 3, 0, 12, 1, 0, 40))
+  both  <- .dr_cpue(rbind(y1, rates(2L, c(5, 0, 0, 2))), Year, conf = 0.95,
+                    interval = "bootstrap")
+  alone <- .dr_cpue(y1, Year, conf = 0.95, interval = "bootstrap")
+  # rows in another order give the same interval: the rates are sorted first
+  shuffled <- .dr_cpue(y1[c(7, 2, 5, 1, 3, 6, 4), ], Year, conf = 0.95,
+                       interval = "bootstrap")
+  expect_equal(both[both$Year == 1L, c("lower", "upper")], alone[c("lower", "upper")])
+  expect_equal(shuffled[c("lower", "upper")], alone[c("lower", "upper")])
+})
+
+test_that("the bootstrap gives the same interval lazy and in memory", {
+  skip_if_not_installed("duckdb")
+  con <- DBI::dbConnect(duckdb::duckdb())
+  withr::defer(DBI::dbDisconnect(con, shutdown = TRUE))
+  lz_catch <- .dr_catch(dplyr::copy_to(con, hauls(), "hauls"),
+                        dplyr::copy_to(con, species(), "species"),
+                        source = dplyr::copy_to(con, catch_source(), "catch"),
+                        hh = dplyr::copy_to(con, hh_source(), "hh"))
+  expect_equal(as.data.frame(.dr_cpue(lz_catch, Year, conf = 0.95, interval = "bootstrap")),
+               as.data.frame(.dr_cpue(catch(), Year, conf = 0.95, interval = "bootstrap")),
+               ignore_attr = TRUE)
+})
+
+test_that("interval is checked", {
+  expect_error(dr_summarise_cpue(hauls(), "Alpha alpha", interval = "jackknife"),
+               "interval")
+})
+
+# ---- classes wider than 1 cm -----------------------------------------------------------
+
+# h1 has a 5 cm class at 10 (10 fish an hour) and a 1 cm class at 12 (3); h2 a
+# 1 cm class at 10 (4); h4, in 2001, a 1 cm class at 15 (6).
+hl_coarse <- function() {
+  data.frame(.id = c("h1", "h1", "h2", "h4"), latin = "Alpha alpha", Valid_Aphia = 1L,
+             length_cm = c(10, 12, 10, 15), accuracy = c(5, 1, 1, 1),
+             n_hour = c(10, 3, 4, 6), stringsAsFactors = FALSE)
+}
+
+test_that("coarse = 'keep' leaves a 5 cm class at its lower boundary", {
+  sp <- species()[species()$latin == "Alpha alpha", ]
+  x <- .dr_length(hauls(), sp, hl_coarse(), Year, hh = hh_source())
+  expect_equal(x$length_cm[x$Year == 2000L], c(10, 12))
+  expect_equal(x$n_hour[x$Year == 2000L], c(14, 3) / 3)
+  expect_false("share_spread" %in% names(x))
+})
+
+test_that("coarse = 'spread' spreads a 5 cm class evenly and says how much it spread", {
+  sp <- species()[species()$latin == "Alpha alpha", ]
+  keep   <- .dr_length(hauls(), sp, hl_coarse(), Year, hh = hh_source())
+  spread <- .dr_length(hauls(), sp, hl_coarse(), Year, hh = hh_source(), coarse = "spread")
+  y <- spread[spread$Year == 2000L, ]
+  expect_equal(y$length_cm, 10:14)
+  expect_equal(y$n_hour, c(6, 2, 5, 2, 2) / 3)
+  expect_equal(y$share_spread, c(1 / 3, 1, 2 / 5, 1, 1))
+  expect_equal(spread$share_spread[spread$Year == 2001L], 0)
+  # the totals per group do not move
+  expect_equal(tapply(spread$n_hour, spread$Year, sum), tapply(keep$n_hour, keep$Year, sum))
+  expect_equal(unique(spread$n_hauls), 3)
+})
+
+test_that("spreading gives the same numbers lazy and in memory", {
+  skip_if_not_installed("duckdb")
+  con <- DBI::dbConnect(duckdb::duckdb())
+  withr::defer(DBI::dbDisconnect(con, shutdown = TRUE))
+  sp <- species()[species()$latin == "Alpha alpha", ]
+  lz <- .dr_length(dplyr::copy_to(con, hauls(), "hauls"), sp,
+                   dplyr::copy_to(con, hl_coarse(), "hl"), Year,
+                   hh = dplyr::copy_to(con, hh_source(), "hh"), coarse = "spread")
+  eg <- .dr_length(hauls(), sp, hl_coarse(), Year, hh = hh_source(), coarse = "spread")
+  expect_equal(as.data.frame(lz), as.data.frame(eg), ignore_attr = TRUE)
+})
+
+test_that("coarse is checked", {
+  expect_error(dr_summarise_length(hauls(), "Alpha alpha", coarse = "smooth"), "coarse")
 })

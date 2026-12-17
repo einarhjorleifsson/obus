@@ -32,16 +32,23 @@ utils::globalVariables(c(
   "from_type", "intercept", "slope",
   "IndividualWeight", "w_ind", "w_haul_pred", "w_hour_pred",
   "w_modelled", "w_measured", "n_rows", "data", "fit", "glance", "n_len",
+  # dr_check_units()
+  ".L", ".Ls", ".Ls_o", ".Survey_o", ".Lref", ".Lsub", ".n", ".r", ".m", ".k",
+  ".share", ".len_pass", ".judged",
   # dr_get_datras(): the legacy ICES names {DATRAS} expects, after
   # opus::op_rename(to = "legacy"), plus the haul key it derives itself
   "haul.id", "ShootLong", "ShootLat", "Month", "Day", "TimeShot", "HaulDur",
   "StandardSpeciesCode", "LngtCode", "LngtClas", "AreaCode",
   # dr_add_catch(), dr_add_cell(), the summaries
   ".seen", ".reported", "present", "ShootLongitude", "ShootLatitude",
+  ".DataType", ".HaulDuration", ".is_c", ".dur_ok", ".rate_ok", ".total_ok", ".length_ok",
   "cell_lon", "cell_lat",
   # summaries
-  "n_hauls", "n_present", "n_known", "total", "total2", "p", "lower", "upper",
+  "n_hauls", "n_present", "n_known", "n_unknown", ".n_rated", ".rate", ".rates", ".width", ".spread", "share_spread", "total", "total2", "p", "lower", "upper",
   "cpue", ".wilson", ".var", ".z", ".half",
   # autoplot
-  "length_cm", "n_hour"
+  "length_cm", "n_hour",
+  # checks and their summary
+  "check", "observed", "threshold", "pass", ".has_end", "HaulLatitude", "HaulLongitude",
+  "n_tested", "n_failed", "share", "median_observed"
 ))

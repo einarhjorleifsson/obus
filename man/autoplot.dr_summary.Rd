@@ -22,8 +22,8 @@ A ggplot object.
 }
 \description{
 Draws the result of \code{\link[=dr_summarise_hauls]{dr_summarise_hauls()}}, \code{\link[=dr_summarise_occurrence]{dr_summarise_occurrence()}},
-\code{\link[=dr_summarise_cpue]{dr_summarise_cpue()}} or \code{\link[=dr_summarise_length]{dr_summarise_length()}} as a ggplot, which you can
-add to as usual.
+\code{\link[=dr_summarise_cpue]{dr_summarise_cpue()}}, \code{\link[=dr_summarise_length]{dr_summarise_length()}} or \code{\link[=dr_summarise_checks]{dr_summarise_checks()}}
+as a ggplot, which you can add to as usual.
 }
 \details{
 The summary remembers the columns it was grouped by, in the order you wrote
@@ -48,7 +48,9 @@ For probability of capture the colour scale is fixed from 0 to 1, so figures
 compare. A tile rests on however many hauls it holds, which the summary
 reports in \code{n_hauls} if you want to filter on it. For
 \code{\link[=dr_summarise_length]{dr_summarise_length()}} the x-axis is the length class and the first
-grouping column is the colour.
+grouping column is the colour. For \code{\link[=dr_summarise_checks]{dr_summarise_checks()}} the statistic is
+the share that failed, each check is a panel, and a group where nothing was
+tested is left blank.
 }
 \examples{
 \dontrun{

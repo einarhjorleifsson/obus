@@ -14,6 +14,10 @@
 # repeats such a total on each of them, so it is taken once, not summed.
 .DR_CATCH_SUBMITTED <- c("n_totalnumber", "n_totalnumber_hour", "w_haul", "w_hour")
 
+# The rates per hour among them. Each kind of measure is defined on a different
+# set of hauls (see .dr_catch()).
+.DR_CATCH_RATES <- c("n_totalnumber_hour", "w_hour")
+
 #' Add the catch of chosen species to hauls, zeros included
 #'
 #' Crosses every haul in `data` with every species in `species` and attaches
@@ -50,8 +54,20 @@
 #' each record is taken once; values that differ are summed. A total reported
 #' as missing in every record stays missing rather than becoming zero.
 #'
+#' **A zero only where a catch could have been measured.** A species with no
+#' record gets zero in a measure wherever that measure is defined for a species
+#' that was caught, and stays missing where it is not, by `HL_summary`'s own
+#' rules. A rate per hour needs a positive `HaulDuration` to divide by, except
+#' where `DataType` is C, which reports the rate itself. A C haul's numbers and
+#' weight per haul need a positive duration to multiply by. `n_haul`, from the
+#' length rows, is defined for `DataType` R, P and S, and for C with a positive
+#' duration. So whether a haul has a value never depends on whether the species
+#' was caught. `present` needs no duration and is never missing.
+#'
 #' @param data Hauls: one row per haul, with `.id` (see [dr_add_id()]); lazy
-#'   or in memory. Usually `dr_con("HH")`, optionally filtered.
+#'   or in memory. Usually `dr_con("HH")`, optionally filtered. The haul's
+#'   `DataType` and `HaulDuration` are read from `dr_con("HH")` by `.id`, so
+#'   `data` need not carry them.
 #' @param species Latin names (`"Gadus morhua"`) or numeric `Valid_Aphia`
 #'   codes, as in `dr_con("species")`.
 #' @param zeros Which hauls get a zero for a species that was not caught:
@@ -62,8 +78,10 @@
 #' @return `data` with one row per haul and species, and added columns
 #'   `Valid_Aphia`, `latin`, the catch measures `n_totalnumber`,
 #'   `n_totalnumber_hour`, `n_haul`, `w_haul`, `w_hour` (as in
-#'   [dr_hl_summary()]), and `present`: `TRUE` where the species has a record
-#'   in the haul. Lazy if `data` was lazy, in memory otherwise.
+#'   [dr_hl_summary()]; zero where the species has no record, missing where
+#'   the measure is not defined on that haul), and `present`: `TRUE` where the
+#'   species has a record in the haul. Lazy if `data` was lazy, in memory
+#'   otherwise.
 #'
 #' @seealso [dr_summarise_occurrence()] and [dr_summarise_cpue()], which start
 #'   from this table.
@@ -102,7 +120,8 @@ dr_add_catch <- function(data, species, zeros = c("hauls", "reported")) {
 # that differs is where the catch lives. It is aggregated in DuckDB either way;
 # when the hauls are in memory the (small, species-filtered) result is collected
 # so the joins below happen between like and like.
-.dr_catch <- function(hauls, species, zeros = "hauls", source = dr_con("HL_summary")) {
+.dr_catch <- function(hauls, species, zeros = "hauls", source = dr_con("HL_summary"),
+                      hh = dr_con("HH")) {
   lazy <- inherits(hauls, "tbl_lazy")
 
   catch <- source |>
@@ -130,21 +149,52 @@ dr_add_catch <- function(data, species, zeros = c("hauls", "reported")) {
       .groups = "drop") |>
     dplyr::select(".id", "Valid_Aphia", dplyr::all_of(.DR_CATCH_MEASURES), ".seen")
 
+  # What decides whether a measure is defined on a haul: HH's DataType and
+  # HaulDuration, the fields HL_summary was built from. Read from HH by .id
+  # rather than from `hauls`, so that a haul table pared down to a few columns
+  # still works, and a duration edited in `hauls` cannot disagree with the one
+  # the recorded catch was computed from.
+  haul_type <- hh |>
+    dplyr::select(".id", .DataType = "DataType", .HaulDuration = "HaulDuration")
+
   if (!lazy) {
-    catch   <- dplyr::collect(catch)
-    species <- dplyr::collect(species)
+    catch     <- dplyr::collect(catch)
+    species   <- dplyr::collect(species)
+    haul_type <- haul_type |>
+      dplyr::semi_join(dplyr::select(hauls, ".id"), by = ".id", copy = TRUE) |>
+      dplyr::collect()
   }
 
   out <- hauls |>
     dplyr::cross_join(species) |>
     dplyr::left_join(catch, by = c(".id", "Valid_Aphia")) |>
-    dplyr::mutate(present = !is.na(.seen)) |>
-    # A species with no record is a zero; one with a record but no value stays
-    # missing, because that is what the submission says.
-    dplyr::mutate(dplyr::across(
-      dplyr::all_of(.DR_CATCH_MEASURES),
-      ~ dplyr::if_else(present, .x, 0))) |>
-    dplyr::select(-.seen)
+    dplyr::left_join(haul_type, by = ".id") |>
+    # A species with no record is a zero wherever the same measure is defined
+    # for a species that was caught, and missing where it is not, by
+    # HL_summary's rules: a rate needs DataType C (which reports one) or a
+    # positive duration to divide by; a C haul's per-haul figure needs a
+    # positive duration to multiply by; the length route raises R, P and S,
+    # and C given a duration. Whether a haul has a value then depends on the
+    # haul, never on its catch: otherwise a haul with an unknown duration
+    # would enter a mean only when it caught nothing.
+    dplyr::mutate(
+      present    = !is.na(.seen),
+      .is_c      = dplyr::coalesce(.DataType == "C", FALSE),
+      .dur_ok    = dplyr::coalesce(.HaulDuration > 0, FALSE),
+      .rate_ok   = .is_c | .dur_ok,
+      .total_ok  = !.is_c | .dur_ok,
+      .length_ok = dplyr::coalesce(.DataType %in% c("R", "P", "S"), FALSE) |
+        (.is_c & .dur_ok)) |>
+    # One with a record but no value stays missing, because that is what the
+    # submission says.
+    dplyr::mutate(
+      dplyr::across(dplyr::all_of(.DR_CATCH_RATES),
+                    ~ dplyr::case_when(present ~ .x, .rate_ok ~ 0, .default = NA_real_)),
+      dplyr::across(dplyr::all_of(c("n_totalnumber", "w_haul")),
+                    ~ dplyr::case_when(present ~ .x, .total_ok ~ 0, .default = NA_real_)),
+      n_haul = dplyr::case_when(present ~ n_haul, .length_ok ~ 0, .default = NA_real_)) |>
+    dplyr::select(-dplyr::all_of(c(".seen", ".DataType", ".HaulDuration", ".is_c",
+                                   ".dur_ok", ".rate_ok", ".total_ok", ".length_ok")))
 
   if (zeros == "reported") {
     out <- out |>

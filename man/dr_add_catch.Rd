@@ -8,7 +8,9 @@ dr_add_catch(data, species, zeros = c("hauls", "reported"))
 }
 \arguments{
 \item{data}{Hauls: one row per haul, with \code{.id} (see \code{\link[=dr_add_id]{dr_add_id()}}); lazy
-or in memory. Usually \code{dr_con("HH")}, optionally filtered.}
+or in memory. Usually \code{dr_con("HH")}, optionally filtered. The haul's
+\code{DataType} and \code{HaulDuration} are read from \code{dr_con("HH")} by \code{.id}, so
+\code{data} need not carry them.}
 
 \item{species}{Latin names (\code{"Gadus morhua"}) or numeric \code{Valid_Aphia}
 codes, as in \code{dr_con("species")}.}
@@ -22,8 +24,10 @@ reported at all). See Details.}
 \code{data} with one row per haul and species, and added columns
 \code{Valid_Aphia}, \code{latin}, the catch measures \code{n_totalnumber},
 \code{n_totalnumber_hour}, \code{n_haul}, \code{w_haul}, \code{w_hour} (as in
-\code{\link[=dr_hl_summary]{dr_hl_summary()}}), and \code{present}: \code{TRUE} where the species has a record
-in the haul. Lazy if \code{data} was lazy, in memory otherwise.
+\code{\link[=dr_hl_summary]{dr_hl_summary()}}; zero where the species has no record, missing where
+the measure is not defined on that haul), and \code{present}: \code{TRUE} where the
+species has a record in the haul. Lazy if \code{data} was lazy, in memory
+otherwise.
 }
 \description{
 Crosses every haul in \code{data} with every species in \code{species} and attaches
@@ -58,6 +62,16 @@ repeated across records, so it is summed. The submitted totals
 repeat one species total on every record, so a value that is the same on
 each record is taken once; values that differ are summed. A total reported
 as missing in every record stays missing rather than becoming zero.
+
+\strong{A zero only where a catch could have been measured.} A species with no
+record gets zero in a measure wherever that measure is defined for a species
+that was caught, and stays missing where it is not, by \code{HL_summary}'s own
+rules. A rate per hour needs a positive \code{HaulDuration} to divide by, except
+where \code{DataType} is C, which reports the rate itself. A C haul's numbers and
+weight per haul need a positive duration to multiply by. \code{n_haul}, from the
+length rows, is defined for \code{DataType} R, P and S, and for C with a positive
+duration. So whether a haul has a value never depends on whether the species
+was caught. \code{present} needs no duration and is never missing.
 }
 \examples{
 \dontrun{

@@ -22,13 +22,17 @@ test_that("families share a prefix", {
   adds    <- grep("^dr_add_", current(), value = TRUE)
   summ    <- grep("^dr_summarise_", current(), value = TRUE)
   expect_true(all(c("dr_add_id", "dr_add_catch", "dr_add_cell") %in% adds))
+  checks  <- grep("^dr_check_", current(), value = TRUE)
   expect_setequal(summ, c("dr_summarise_hauls", "dr_summarise_occurrence",
-                          "dr_summarise_cpue", "dr_summarise_length"))
+                          "dr_summarise_cpue", "dr_summarise_length",
+                          "dr_summarise_checks"))
+  expect_true(all(c("dr_check_positions", "dr_check_weights") %in% checks))
 })
 
 test_that("the first argument is the data, named `data`, wherever there is one data input", {
   one_table <- c(grep("^dr_add_", current(), value = TRUE),
-                 grep("^dr_summarise_", current(), value = TRUE), "dr_hl_collapse")
+                 grep("^dr_summarise_", current(), value = TRUE),
+                 grep("^dr_check_", current(), value = TRUE), "dr_hl_collapse")
   first <- vapply(one_table, function(f) names(formals(fns()[[f]]))[[1]], character(1))
   expect_true(all(first == "data"), info = paste(names(first)[first != "data"], collapse = ", "))
 })
@@ -68,11 +72,15 @@ test_that("required arguments have no default, optional ones do, and nothing use
     a <- names(formals(fns()[[f]]))
     expect_lt(match("...", a), match("conf", a), label = f)
   }
+  expect_lt(match("...", names(formals(fns()[["dr_summarise_cpue"]]))),
+            match("interval", names(formals(fns()[["dr_summarise_cpue"]]))))
+  expect_lt(match("...", names(formals(fns()[["dr_summarise_length"]]))),
+            match("coarse", names(formals(fns()[["dr_summarise_length"]]))))
 })
 
 test_that("plots and summaries return what the docs promise", {
   expect_true("dr_summary" %in% class(.dr_occurrence(
-    .dr_catch(hauls(), species(), source = catch_source()), Year, conf = 0.95)))
+    .dr_catch(hauls(), species(), source = catch_source(), hh = hh_source()), Year, conf = 0.95)))
 })
 
 test_that("nothing exported is a plotting function with cosmetic arguments", {

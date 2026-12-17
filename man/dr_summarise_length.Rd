@@ -4,7 +4,7 @@
 \alias{dr_summarise_length}
 \title{Numbers at length: the mean number per haul in each length class}
 \usage{
-dr_summarise_length(data, species, ...)
+dr_summarise_length(data, species, ..., coarse = c("keep", "spread"))
 }
 \arguments{
 \item{data}{Hauls: one row per haul, with \code{.id} (see \code{\link[=dr_add_id]{dr_add_id()}}); lazy or
@@ -14,10 +14,16 @@ in memory. Usually \code{dr_con("HH")}, optionally filtered.}
 \code{dr_con("species")}. One or several; each is a panel when drawn.}
 
 \item{...}{Columns to group by, as in \code{\link[=dr_summarise_hauls]{dr_summarise_hauls()}}.}
+
+\item{coarse}{What to do with length classes wider than 1 cm: \code{"keep"}
+them at their lower boundary, or \code{"spread"} their numbers evenly over the
+1 cm classes they cover (see Details).}
 }
 \value{
 A tibble with the grouping columns, \code{latin}, \code{length_cm}, \code{n_hauls}
-(the hauls in the group) and \code{n_hour} (mean number per hour per haul).
+(the hauls in the group, including any left out of the mean) and
+\code{n_hour} (mean number per hour per haul); with \code{coarse = "spread"}, also
+\code{share_spread}.
 }
 \description{
 For each group and length class, the mean number per hour among the hauls
@@ -31,12 +37,43 @@ bar drawn at it starts where the class starts. Surveys that record finer
 classes (half centimetres, millimetres) are merged to whole centimetres, so
 they can be compared. Length classes with no fish in a group have no
 row. Numbers come from \code{\link[=dr_hl_length]{dr_hl_length()}}'s published table, \code{HL_length}.
+
+\strong{Which hauls enter the mean.} A haul enters if a rate at length is
+defined on it, and that is decided by the haul, never by its catch:
+\code{DataType} C reports the rate itself, and R, P and S give one with a
+positive \code{HaulDuration}. Any other haul is left out whether or not it
+caught the species; \code{n_hauls} still counts it. A haul that caught the
+species but has no rate at any of its lengths (a \code{SubsamplingFactor} never
+submitted) is unknown for that species, not zero, and is left out of that
+species' mean, as a record with no value is in \code{\link[=dr_summarise_cpue]{dr_summarise_cpue()}}.
+BITS's no-oxygen stations (\code{HaulValidity} N) count as zeros, as in
+\code{\link[=dr_summarise_cpue]{dr_summarise_cpue()}}.
+
+\strong{Classes wider than a centimetre.} Some countries recorded some species in
+5 cm classes in some years. By default (\code{coarse = "keep"}) such a class stays
+at its lower boundary, so where other countries in the same group record
+1 cm classes, every fifth class carries the coarse totals: a comb that is
+the recording, not the fish. \code{coarse = "spread"} divides each coarse class's
+numbers evenly over the 1 cm classes it covers, which assumes the fish are
+spread evenly within it. That is an assumption made for display, not a
+measurement, and the result says where it was made: a column,
+\code{share_spread}, gives the share of each row's \code{n_hour} that came from a
+spread class (0 where all of it was measured at 1 cm or finer), and
+\code{\link[ggplot2:autoplot]{ggplot2::autoplot()}} notes it in a caption. Totals per group do not change.
+Work that depends on the lengths themselves, such as growth, should treat
+the coarse classes on their own terms; \code{\link[=dr_hl_collapse]{dr_hl_collapse()}} refuses to merge
+classes of different widths.
 }
 \examples{
 \dontrun{
 dr_con("HH") |>
   dplyr::filter(Survey == "NS-IBTS", Quarter == 1L, Year > 2015) |>
   dr_summarise_length("Gadus morhua", Year)
+
+# the years when some countries measured cod in 5 cm classes
+dr_con("HH") |>
+  dplyr::filter(Survey == "NS-IBTS", Quarter == 1L, Year \%in\% 1975:1980) |>
+  dr_summarise_length("Gadus morhua", Year, coarse = "spread")
 }
 }
 \seealso{

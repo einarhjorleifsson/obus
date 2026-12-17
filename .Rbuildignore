@@ -12,6 +12,7 @@
 ^vignettes/_quarto\.yaml$
 ^_pkgdown\.yml$
 ^PLAN-qc-checks\.md$
+^PLAN-check-functions\.md$
 ^PLAN-qc-checks\.html$
 ^NS-IBTS$
 ^Rplots\.pdf$

@@ -98,4 +98,6 @@ looks like; the evidence lives at the pointer.
 - [ ] **Start the QC check suite.** `PLAN-qc-checks.md` is a proposal, nothing
       built, and its section 7 sets the start: the snapshot and the measurable
       extents before any check. Its section 8 holds the hypotheses with a test
-      and no owner.
+      and no owner. `PLAN-check-functions.md` orders the work as verbs; phase 1
+      (`dr_check_positions()`, `dr_check_weights()`, `dr_summarise_checks()`) is
+      built, phase 2 is next.

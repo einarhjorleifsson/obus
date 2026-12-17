@@ -15,9 +15,11 @@ reference:
   - title: Build the catch tables
     contents: [dr_hl_length, dr_hl_summary, dr_hl_collapse]
   - title: Summarise and draw
-    contents: [starts_with("dr_summarise_"), autoplot.dr_summary]
+    contents: [dr_summarise_hauls, dr_summarise_occurrence, dr_summarise_cpue, dr_summarise_length, autoplot.dr_summary]
   - title: Weight from length
     contents: [dr_add_length_tl, dr_add_predicted_weight, dr_compare_length_weight]
+  - title: Check the data
+    contents: [starts_with("dr_check_"), dr_summarise_checks]
   - title: Interoperate with DATRAS
     contents: dr_get_datras
   - title: Deprecated

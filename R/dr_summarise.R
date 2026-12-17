@@ -79,6 +79,12 @@ dr_summarise_hauls <- function(data, ...) {
 #' The interval is Wilson's, which behaves at shares near 0 and 1 and at small
 #' numbers of hauls where the usual normal interval does not.
 #'
+#' Whether a species was caught needs no haul duration, so every haul in
+#' `data` counts, whatever its `HaulDuration`. BITS's no-oxygen stations
+#' (`HaulValidity` N) are recorded as zero catches, towed or not, and count as
+#' hauls without the species, as in ICES's BITS index. Filter `data` on
+#' `HaulValidity` to leave them out.
+#'
 #' @inheritParams dr_summarise_hauls
 #' @param species Latin names or numeric `Valid_Aphia` codes, as in
 #'   `dr_con("species")`. One or several; each is a panel when drawn.
@@ -146,14 +152,39 @@ dr_summarise_occurrence <- function(data, species, ..., conf = 0.95) {
 #' `cpue`, with an interval. Hauls that did not catch the species count as zero.
 #'
 #' @details
-#' The interval is the normal approximation, `cpue +- z * se`, floored at
-#' zero. Catch per haul is skewed, so it is a rough guide at few hauls and for
-#' a rare species, where it is wide and its lower end is often zero; it is
-#' computed from counts and sums so that lazy and in-memory input agree
-#' exactly. A haul whose hourly rate is unknown (a missing or non-positive
-#' haul duration) is left out of the mean, not counted as zero.
+#' **The interval.** `interval` chooses between two:
+#'
+#' * `"normal"`, the default: `cpue +- z * se`, floored at zero, computed from
+#'   counts and sums. Catch per haul is skewed, so at few hauls and for a rare
+#'   species the interval is symmetric where the data are not, and its lower
+#'   end is often set by the floor rather than by the data.
+#' * `"bootstrap"`: the percentile interval of the mean over 2000 resamples of
+#'   the hauls in the mean (those with a known rate). It follows the skew, and
+#'   its lower end stays above zero where enough hauls caught the species. It
+#'   needs each haul's rate in R, so the hauls that caught the species are
+#'   collected from the database; those that did not need only to be counted.
+#'   Every group is resampled from the same fixed seed, so a group's interval
+#'   depends only on its own hauls: not on what else is in the call, nor on
+#'   the session's random state, which is left as it was.
+#'
+#' Both treat the hauls in a group as independent draws, not as the survey's
+#' design (strata, rectangles), and neither is reliable at a handful of hauls.
+#' With fewer than two hauls in the mean both are `NA`; where none of them
+#' caught the species both are zero.
+#'
+#' **Which hauls enter the mean.** A haul enters if its hourly rate is
+#' defined, and that is decided by the haul, never by its catch: it needs a
+#' positive `HaulDuration`, or `DataType` C, which reports the rate itself
+#' (see [dr_add_catch()]). Any other haul with a missing or non-positive
+#' duration is left out whether or not it caught the species; `n_hauls` still
+#' counts it.
+#'
+#' BITS's no-oxygen stations (`HaulValidity` N) are recorded as zero catches,
+#' towed or not, and count as zeros, as in ICES's BITS index. Filter `data` on
+#' `HaulValidity` to leave them out.
 #'
 #' @inheritParams dr_summarise_occurrence
+#' @param interval Which interval: `"normal"` or `"bootstrap"` (see Details).
 #'
 #' @return A tibble with the grouping columns, `latin`, `n_hauls`, `cpue`
 #'   (numbers per hour), `lower` and `upper`.
@@ -165,14 +196,21 @@ dr_summarise_occurrence <- function(data, species, ..., conf = 0.95) {
 #' dr_con("HH") |>
 #'   dplyr::filter(Survey == "NS-IBTS", Quarter == 1L) |>
 #'   dr_summarise_cpue("Gadus morhua", Year)
+#'
+#' # an interval that follows the skew of catch per haul
+#' dr_con("HH") |>
+#'   dplyr::filter(Survey == "NS-IBTS", Quarter == 1L) |>
+#'   dr_summarise_cpue("Gadus morhua", Year, interval = "bootstrap")
 #' }
-dr_summarise_cpue <- function(data, species, ..., conf = 0.95) {
+dr_summarise_cpue <- function(data, species, ..., conf = 0.95,
+                              interval = c("normal", "bootstrap")) {
   .dr_check_conf(conf)
+  interval <- rlang::arg_match(interval)
   .dr_require_cols(data, ".id", "dr_summarise_cpue")
-  .dr_cpue(.dr_catch(data, .dr_species(species)), ..., conf = conf)
+  .dr_cpue(.dr_catch(data, .dr_species(species)), ..., conf = conf, interval = interval)
 }
 
-.dr_cpue <- function(catch, ..., conf) {
+.dr_cpue <- function(catch, ..., conf, interval = "normal") {
   grouped <- dplyr::group_by(catch, ..., latin)
   by      <- .dr_group_names(grouped)
 
@@ -196,12 +234,61 @@ dr_summarise_cpue <- function(data, species, ..., conf = 0.95) {
       .half   = .z * sqrt(.var / n_known),
       lower   = pmax(cpue - .half, 0),
       upper   = cpue + .half,
-      n_known = NULL, total = NULL, total2 = NULL,
-      .var = NULL, .z = NULL, .half = NULL
-    ) |>
+      total = NULL, total2 = NULL, .var = NULL, .z = NULL, .half = NULL
+    )
+
+  if (interval == "bootstrap") {
+    # Only the hauls that caught the species are collected: a haul with a known
+    # rate of zero is one of the n_known - k zeros the resampling draws.
+    nonzero <- grouped |>
+      dplyr::ungroup() |>
+      dplyr::filter(!is.na(n_totalnumber_hour), n_totalnumber_hour != 0) |>
+      dplyr::select(dplyr::all_of(c(by, "latin")), .rate = "n_totalnumber_hour") |>
+      dplyr::collect()
+    ci <- .dr_boot_cpue(out[c(by, "latin", "n_known")], nonzero, c(by, "latin"), conf)
+    out$lower <- ci$lower
+    out$upper <- ci$upper
+  }
+
+  out <- out |>
+    dplyr::mutate(n_known = NULL) |>
     dplyr::arrange(dplyr::across(dplyr::all_of(c(by, "latin"))))
 
   .dr_new_summary(out, "cpue", by)
+}
+
+# The percentile bootstrap of each group's mean rate, from its n_known hauls of
+# which only the non-zero rates are passed. A resample of n hauls from n with k
+# non-zero draws its number of non-zero hauls from Binomial(n, k/n) and that
+# many rates from the k, which is the plain bootstrap exactly, at a cost of
+# reps x k rather than reps x n. Each group is resampled from the same fixed
+# seed, after sorting its rates, so its interval depends only on its own hauls;
+# the session's random state is restored afterwards.
+.dr_boot_cpue <- function(keys, nonzero, cols, conf, reps = 2000L, seed = 1L) {
+  rates <- nonzero |>
+    dplyr::group_by(dplyr::across(dplyr::all_of(cols))) |>
+    dplyr::summarise(.rates = list(sort(.rate)), .groups = "drop")
+  keys <- dplyr::left_join(keys, rates, by = cols, na_matches = "na")
+
+  ci <- withr::with_preserve_seed(
+    vapply(seq_len(nrow(keys)), function(i) {
+      .dr_boot_mean(keys$.rates[[i]], keys$n_known[[i]], conf, reps, seed)
+    }, numeric(2))
+  )
+  data.frame(lower = ci[1, ], upper = ci[2, ])
+}
+
+.dr_boot_mean <- function(rates, n, conf, reps, seed) {
+  if (is.na(n) || n < 2) return(c(NA_real_, NA_real_))
+  k <- length(rates)
+  if (k == 0L) return(c(0, 0))
+  set.seed(seed, kind = "Mersenne-Twister", normal.kind = "Inversion",
+           sample.kind = "Rejection")
+  m   <- stats::rbinom(reps, n, min(k / n, 1))
+  cs  <- c(0, cumsum(rates[sample.int(k, sum(m), replace = TRUE)]))
+  end <- cumsum(m)
+  sums <- cs[end + 1L] - cs[c(0L, end[-reps]) + 1L]
+  stats::quantile(sums / n, c((1 - conf) / 2, (1 + conf) / 2), names = FALSE)
 }
 
 #' Numbers at length: the mean number per haul in each length class
@@ -218,10 +305,41 @@ dr_summarise_cpue <- function(data, species, ..., conf = 0.95) {
 #' they can be compared. Length classes with no fish in a group have no
 #' row. Numbers come from [dr_hl_length()]'s published table, `HL_length`.
 #'
+#' **Which hauls enter the mean.** A haul enters if a rate at length is
+#' defined on it, and that is decided by the haul, never by its catch:
+#' `DataType` C reports the rate itself, and R, P and S give one with a
+#' positive `HaulDuration`. Any other haul is left out whether or not it
+#' caught the species; `n_hauls` still counts it. A haul that caught the
+#' species but has no rate at any of its lengths (a `SubsamplingFactor` never
+#' submitted) is unknown for that species, not zero, and is left out of that
+#' species' mean, as a record with no value is in [dr_summarise_cpue()].
+#' BITS's no-oxygen stations (`HaulValidity` N) count as zeros, as in
+#' [dr_summarise_cpue()].
+#'
+#' **Classes wider than a centimetre.** Some countries recorded some species in
+#' 5 cm classes in some years. By default (`coarse = "keep"`) such a class stays
+#' at its lower boundary, so where other countries in the same group record
+#' 1 cm classes, every fifth class carries the coarse totals: a comb that is
+#' the recording, not the fish. `coarse = "spread"` divides each coarse class's
+#' numbers evenly over the 1 cm classes it covers, which assumes the fish are
+#' spread evenly within it. That is an assumption made for display, not a
+#' measurement, and the result says where it was made: a column,
+#' `share_spread`, gives the share of each row's `n_hour` that came from a
+#' spread class (0 where all of it was measured at 1 cm or finer), and
+#' [ggplot2::autoplot()] notes it in a caption. Totals per group do not change.
+#' Work that depends on the lengths themselves, such as growth, should treat
+#' the coarse classes on their own terms; [dr_hl_collapse()] refuses to merge
+#' classes of different widths.
+#'
 #' @inheritParams dr_summarise_occurrence
+#' @param coarse What to do with length classes wider than 1 cm: `"keep"`
+#'   them at their lower boundary, or `"spread"` their numbers evenly over the
+#'   1 cm classes they cover (see Details).
 #'
 #' @return A tibble with the grouping columns, `latin`, `length_cm`, `n_hauls`
-#'   (the hauls in the group) and `n_hour` (mean number per hour per haul).
+#'   (the hauls in the group, including any left out of the mean) and
+#'   `n_hour` (mean number per hour per haul); with `coarse = "spread"`, also
+#'   `share_spread`.
 #' @seealso [dr_summarise_cpue()].
 #' @export
 #'
@@ -230,42 +348,127 @@ dr_summarise_cpue <- function(data, species, ..., conf = 0.95) {
 #' dr_con("HH") |>
 #'   dplyr::filter(Survey == "NS-IBTS", Quarter == 1L, Year > 2015) |>
 #'   dr_summarise_length("Gadus morhua", Year)
+#'
+#' # the years when some countries measured cod in 5 cm classes
+#' dr_con("HH") |>
+#'   dplyr::filter(Survey == "NS-IBTS", Quarter == 1L, Year %in% 1975:1980) |>
+#'   dr_summarise_length("Gadus morhua", Year, coarse = "spread")
 #' }
-dr_summarise_length <- function(data, species, ...) {
+dr_summarise_length <- function(data, species, ..., coarse = c("keep", "spread")) {
+  coarse <- rlang::arg_match(coarse)
   .dr_require_cols(data, ".id", "dr_summarise_length")
-  .dr_length(data, .dr_species(species), dr_con("HL_length"), ...)
+  .dr_length(data, .dr_species(species), dr_con("HL_length"), ..., coarse = coarse)
 }
 
-.dr_length <- function(data, species_tbl, hl_length, ...) {
+.dr_length <- function(data, species_tbl, hl_length, ..., hh = dr_con("HH"),
+                       coarse = "keep") {
+  lazy   <- inherits(data, "tbl_lazy")
+  spread <- coarse == "spread"
+
   # the grouping columns, worked out once per haul
   keys <- dplyr::transmute(data, .id, ...)
   by   <- setdiff(colnames(keys), ".id")
 
+  # Whether a rate at length is defined on a haul, by HL_length's own rule:
+  # DataType C reports one; R, P and S give one with a positive duration to
+  # divide by. Read from HH by .id, as .dr_catch() does. Decided by the haul,
+  # never by its catch: a haul that cannot have a rate is left out of the mean
+  # whether or not it caught the species, instead of counting as zero where it
+  # did. n_hauls still counts it, as in dr_summarise_cpue().
+  haul_type <- hh |>
+    dplyr::select(".id", .DataType = "DataType", .HaulDuration = "HaulDuration")
+  if (!lazy) {
+    haul_type <- haul_type |>
+      dplyr::semi_join(dplyr::select(keys, ".id"), by = ".id", copy = TRUE) |>
+      dplyr::collect()
+  }
+  keys <- keys |>
+    dplyr::left_join(haul_type, by = ".id") |>
+    dplyr::mutate(.rate_ok = dplyr::coalesce(.DataType == "C", FALSE) |
+                    (dplyr::coalesce(.DataType %in% c("R", "P", "S"), FALSE) &
+                       dplyr::coalesce(.HaulDuration > 0, FALSE))) |>
+    dplyr::select(-dplyr::all_of(c(".DataType", ".HaulDuration")))
+
   hauls <- keys |>
     dplyr::group_by(dplyr::across(dplyr::all_of(by))) |>
-    dplyr::summarise(n_hauls = dplyr::n_distinct(.id), .groups = "drop") |>
+    dplyr::summarise(n_hauls = dplyr::n_distinct(.id),
+                     n_known = sum(as.integer(.rate_ok), na.rm = TRUE),
+                     .groups = "drop") |>
     dplyr::collect()
+  keys <- keys |>
+    dplyr::filter(.rate_ok) |>
+    dplyr::select(-".rate_ok")
 
-  lengths <- hl_length |>
+  measured <- hl_length |>
     dplyr::semi_join(species_tbl, by = "Valid_Aphia", copy = TRUE) |>
     # only what is needed: HL_length has its own Year, Survey and Quarter,
     # which would collide with the grouping columns taken from the hauls
-    dplyr::select(.id, latin, length_cm, n_hour) |>
+    dplyr::select(dplyr::all_of(c(".id", "latin", "length_cm", "n_hour",
+                                  if (spread) "accuracy"))) |>
     # whole centimetres: a survey that records half-centimetre or millimetre
     # classes would otherwise draw a comb next to one that records 1 cm
     dplyr::mutate(length_cm = floor(length_cm)) |>
-    dplyr::inner_join(keys, by = ".id", copy = TRUE) |>
-    dplyr::group_by(dplyr::across(dplyr::all_of(by)), latin, length_cm) |>
+    dplyr::inner_join(keys, by = ".id", copy = TRUE)
+  if (spread) {
+    # the width of a class wider than 1 cm; finer classes are merged above
+    measured <- measured |>
+      dplyr::mutate(.width = dplyr::if_else(dplyr::coalesce(accuracy, 1) > 1,
+                                            accuracy, 1)) |>
+      dplyr::select(-"accuracy")
+  }
+
+  # A haul that caught the species but has no rate at any of its lengths (a
+  # SubsamplingFactor never submitted) is unknown for that species, not zero:
+  # it leaves that species' mean, as a record with no value leaves
+  # dr_summarise_cpue()'s.
+  unknown <- measured |>
+    dplyr::group_by(dplyr::across(dplyr::all_of(by)), latin, .id) |>
+    dplyr::summarise(.n_rated = sum(as.integer(!is.na(n_hour)), na.rm = TRUE),
+                     .groups = "drop") |>
+    dplyr::filter(.n_rated == 0L) |>
+    dplyr::group_by(dplyr::across(dplyr::all_of(by)), latin) |>
+    dplyr::summarise(n_unknown = dplyr::n(), .groups = "drop") |>
+    dplyr::collect()
+
+  # Only rated lengths: a length class seen only where the rate is unknown has
+  # no known fish, and so no row.
+  lengths <- measured |>
+    dplyr::filter(!is.na(n_hour)) |>
+    dplyr::group_by(dplyr::across(dplyr::all_of(by)), latin, length_cm,
+                    dplyr::across(dplyr::any_of(".width"))) |>
     dplyr::summarise(total = sum(n_hour, na.rm = TRUE), .groups = "drop") |>
     dplyr::collect()
+  if (spread) lengths <- .dr_spread_classes(lengths, c(by, "latin"))
 
   out <- lengths |>
     dplyr::inner_join(hauls, by = by) |>
+    dplyr::left_join(unknown, by = c(by, "latin")) |>
     dplyr::mutate(n_hauls = as.numeric(n_hauls),
-                  n_hour  = dplyr::coalesce(as.numeric(total), 0) / n_hauls,
-                  total   = NULL) |>
+                  n_hour  = dplyr::coalesce(as.numeric(total), 0) /
+                    (as.numeric(n_known) - dplyr::coalesce(as.numeric(n_unknown), 0)),
+                  share_spread = if (spread) {
+                    dplyr::if_else(total > 0, .spread / total, NA_real_)
+                  },
+                  total   = NULL, n_known = NULL, n_unknown = NULL, .spread = NULL) |>
     dplyr::relocate(n_hauls, .before = n_hour) |>
     dplyr::arrange(dplyr::across(dplyr::all_of(c(by, "latin", "length_cm"))))
 
   .dr_new_summary(out, "length", by)
+}
+
+# Spread each class wider than 1 cm evenly over the 1 cm classes it covers, on
+# the collected sums: spreading is linear, so doing it after summing per class
+# and width gives what spreading every record would, and the database still
+# does nothing but sum. `.spread` keeps the part of each 1 cm class that came
+# from a spread class.
+.dr_spread_classes <- function(lengths, cols) {
+  w   <- as.integer(round(lengths$.width))
+  x   <- lengths[rep(seq_len(nrow(lengths)), w), , drop = FALSE]
+  w_x <- rep(w, w)
+  x$length_cm <- x$length_cm + (sequence(w) - 1)
+  x$total     <- x$total / w_x
+  x$.spread   <- ifelse(w_x > 1L, x$total, 0)
+  x |>
+    dplyr::group_by(dplyr::across(dplyr::all_of(c(cols, "length_cm")))) |>
+    dplyr::summarise(total = sum(total), .spread = sum(.spread), .groups = "drop")
 }
