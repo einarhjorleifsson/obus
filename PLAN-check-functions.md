@@ -69,10 +69,13 @@ What follows for this plan:
 - **Not repeated:** the percentile limits, `check_lengths()`, and
   `check_weights()`, which covers individual fish in CA, as DATSU's outlier
   graphs already do for the submitter. This plan's weight check is a different
-  one: the catch weight in HL against its own lengths.
+  one: the catch weight in HL against its own lengths. Its unit check,
+  `dr_check_units()`, is not `check_lengths()` either: it tests a whole
+  submission's scale against the other surveys and against its own weights,
+  not single lengths against a maximum.
 - **The rest exists in neither package:** the count chain, duplicates, repeated
-  totals, record links, the weight unit, positions and identifications. That is
-  where most of the data-issues entries sit.
+  totals, record links, the weight and length units, positions and
+  identifications. That is where most of the data-issues entries sit.
 - **A different contract.** `{DATRASextra}`'s checks list what failed, and two
   of them can drop hauls. This plan keeps every tested unit, so that shares by
   country and year have a denominator, and drops nothing (decision 2).
@@ -181,6 +184,7 @@ family; a family's checks are distinguished by `check`.
 | `dr_check_repeats()` | one total or weight written on several sex, category or record-type rows | A2–A5, A8 | haul × species (× category) | HL | `WGT_CAT_REPEAT_*` |
 | `dr_check_links()` | every age record, and every length record, names a haul | B9 | record | CA, HL + HH | B9's chunk |
 | `dr_check_weights()` | reported catch weight against the weight its lengths predict | B6 | haul × species | HL_length + HL_summary | `dr_compare_length_weight()` |
+| `dr_check_units()` | a submission's lengths against the species' lengths in the other surveys; its catch weights against the weight its lengths predict, read as a length unit (through the exponent b) or a weight unit (a power of ten) | B6, B11; A12 is what it can be mistaken for | survey × country × year × quarter × species | HL_length + HL_summary + length_weight | `.dr_check_weights()`, B11's chunk |
 | `dr_check_positions()` | an end position missing, or identical to the shoot position | B7 | haul | HH | B7's chunk |
 | `dr_check_coverage()` | hauls with no length records in a whole survey, country, year and quarter, which would otherwise enter an analysis as hauls that caught nothing | — | survey × country × year × quarter | HH + HL | `clean_datras()`'s check |
 | `dr_check_taxa()` | records identified only above species rank, set beside the other countries in the survey; taxa outside what the gear can catch | B10 | haul × species | HL_summary + species | B10's chunk, `species$rank`, `species$class` |
@@ -191,6 +195,55 @@ Two of them are not straight lifts. `dr_check_counts()` is the logic of
 species group: the general form needs a choice of the group within which a
 country's share is compared (taxonomic family is the obvious candidate), to be
 made on measurement in phase 2, not here.
+
+`dr_check_units()` is new. For each submission (survey, country, year and
+quarter) and species it reads one comparison three ways:
+
+- `LEN_UNIT_SCALE`: `observed` is the submission's typical length (class
+  midpoints, weighted by the raised numbers) over the species' reference
+  length. It needs no weights, so it also sees submissions that reported none.
+- `LEN_UNIT_WEIGHT`: `observed` is the length factor the catch weights imply,
+  the median of predicted over reported weight to the power 1/b.
+- `WGT_UNIT`: `observed` is that median itself, a weight factor. It fails only
+  where the factor is a unit: close to a power of ten other than 1, shared by
+  most of the submission's hauls, and with lengths that pass
+  `LEN_UNIT_SCALE`. Where the lengths fail or have no reference it is `NA`: at
+  b near 3, lengths ten times too long and a weight a thousand times too low
+  give the same ratio, and only the length code tells them apart.
+
+The two length codes fail beyond one `ratio` either way, and a median near 10
+or a tenth names a unit, as it does for `WGT_VS_LENGTH`. Read together: both
+length codes fail, a length unit (B11); `WGT_UNIT` fails, a weight unit (B6);
+`LEN_UNIT_SCALE` alone, a length to another landmark (A12) or a reference
+outvoted by a survey whose own lengths are wrong.
+
+- **The reference comes from the whole release**, through `dr_con()`, never
+  from `data`, so that a run on one survey is the whole-archive run filtered
+  to it (decision 2); otherwise a survey report would compare a survey only
+  with itself. Each survey has one vote and the unit's own survey is left out,
+  so a survey that dominates a species cannot set its own reference. `pass` is
+  `NA` where no other survey records the species. An external maximum length
+  (FishBase, SeaLifeBase) is not used: juveniles sit far below one, so it
+  catches lengths too long but not too short.
+- **The weight codes apply only where the species' relation is fitted from the
+  archive's own age data** (`lw_source` `ca_fit`), and are `NA` elsewhere. A
+  borrowed relation is not biased, but it scatters too widely to judge a
+  weight.
+- **The weight comparison is `.dr_check_weights()`'s**, aggregated to the
+  submission, so both checks test the same haul-species and the comparison is
+  written once.
+- **`WGT_UNIT` reports a factor, and nothing applies it.** In `qc_flag`
+  (phase 5) it lets an analyst correct a biomass series with one
+  multiplication while the reported weight stays as submitted. The IBTSWG's
+  report on its 2024 meeting raises the same: keep the original catch weight,
+  with any corrected value in a field of its own, so that a correction can be
+  redone.
+
+Its unit is wider than a haul, but it takes the hauls as `data` like the other
+haul checks (decision 1): the submissions tested are those of the hauls passed
+in. Its defaults (`ratio`, the tolerance around a power of ten, the share of
+hauls that must agree) are set on measurement when it is built, and the
+measurement goes in `DEVLOG.md`.
 
 ---
 
@@ -207,8 +260,10 @@ depend on them.
 
 **Phase 2: the simple record checks.** `dr_check_ranges()`,
 `dr_check_links()`, `dr_check_keys()`, the B1, A11 and spread parts of
-`dr_check_dependencies()`, `dr_check_coverage()` and `dr_check_taxa()`. The
-corresponding article entries switch to the functions as each one lands.
+`dr_check_dependencies()`, `dr_check_coverage()` and `dr_check_taxa()`, and
+`dr_check_units()`, which builds on phase 1's weight comparison and needs no
+refactoring. The corresponding article entries switch to the functions as each
+one lands.
 
 **Phase 3: the count chain and the repeats.** First move the classification
 out of `data-raw/DATASET_hl_flag.R` into an internal function, have the build

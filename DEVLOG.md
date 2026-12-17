@@ -2948,3 +2948,47 @@ numbers at length by survey, year and quarter; `n_hauls` unchanged throughout):
   NS-IBTS plaice, it is the duration rule that moves BITS, DYFS, EVHOE,
   FR-CGFS, NIGFS, NS-IBTS and SP-PORC, by at most 7.6% (FR-CGFS 2017 Q4), all
   through hauls flagged `I` or `A`.
+
+## 2026-12-17 — `interval` and `coarse` for the summaries
+
+Two opt-in arguments, asked for by a dashboard that pre-computes the summaries
+(`~/R/Pakkar/obusdash`): `dr_summarise_cpue(interval = "bootstrap")` and
+`dr_summarise_length(coarse = "spread")`. Defaults unchanged.
+
+**Why a bootstrap.** Figures from the dashboard build (tables-v2026.12, V and N
+hauls, Survey × Quarter × Year × species), not re-measured here: the floor at
+0 sets the normal interval's lower end in 51% of species-years with a catch
+(42,838 of 84,274); by hauls that caught the species that year, about 100% at
+1–2, 85% at 3–5, 42% at 6–10, 22% at 11–30 and 6% above 30. Against
+`Hmisc::smean.cl.boot()` (B = 2000) on six cases, widths agree (median ratio
+0.96–1.01), the upper end is typically 1–5% higher (at most 35%, tope), and
+the bootstrap's lower end stays above 0 where the normal one is floored.
+
+**How.** With n hauls in the mean and k of them non-zero, a resample draws its
+number of non-zero hauls from Binomial(n, k/n) and that many rates from the k:
+the plain bootstrap exactly, at a cost of reps × k. Checked against a plain
+bootstrap of 60 values (12 non-zero), 20,000 replicates each: 2.5% and 97.5%
+points 3.02 and 92.3 against 2.90 and 92.3. Timed on a synthetic archive-sized
+load (84,274 groups, 2.2M non-zero values, 2000 replicates): 105 s. One fixed
+seed per group, rates sorted first; `withr::with_preserve_seed()` restores the
+caller's seed and generator, which moved withr from Suggests to Imports
+(ggplot2 imports it already).
+
+**On the archive**, NS-IBTS Q1, V and N hauls, by year (62 years): thornback
+ray's lower end is at the floor in 13 years under the normal interval and 1
+under the bootstrap; cod in none under either; median width ratio
+bootstrap/normal 0.98 for both. Lazy and in memory identical (cod, 2015 on).
+
+**Why spreading.** `accuracy` 5 occurs only in NS-IBTS (5,079 `HL_length`
+rows), all at multiples of 5 cm: NL across all quarters to 2001, DE 1989,
+SUHH 1974–1982, one DK row; mostly large fish (cod, haddock, ling, monkfish,
+hake, rays, wolffish). The only coarser width in `HL_length` is 5; 0.1 and
+0.5 are merged to whole centimetres as before. Spreading is done in R on the
+sums per class and width, which is linear and so equals spreading every
+record. Cod, NS-IBTS Q1 1975–1980: totals per year unchanged (largest relative
+difference 1.8e-15); 0.4–6.1% of each year's numbers come from spread classes;
+the share of numbers in classes divisible by 5, 0.19–0.24 kept, is 0.18–0.21
+spread (1976: 0.24 to 0.19), against 0.2 for an even spread.
+
+Tests: 238, none failed. `R CMD check` (no tests, vignettes or manual): 0
+errors, 0 warnings, 0 notes.

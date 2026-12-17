@@ -115,3 +115,16 @@ test_that("`top` sets the shared glyph scale and caps what lies above it", {
   expect_equal(max(tops(function(y) 10)), max(tops(max)))
   expect_error(ggplot2::autoplot(s, top = 0.95), "top")
 })
+
+test_that("numbers at length say in a caption where a class was spread", {
+  sp <- species()[species()$latin == "Alpha alpha", ]
+  hl <- data.frame(.id = c("h1", "h4"), latin = "Alpha alpha", Valid_Aphia = 1L,
+                   length_cm = c(10, 12), accuracy = c(5, 1), n_hour = c(4, 6),
+                   stringsAsFactors = FALSE)
+  spread <- ggplot2::autoplot(.dr_length(hauls(), sp, hl, Year, hh = hh_source(),
+                                         coarse = "spread"))
+  keep <- ggplot2::autoplot(.dr_length(hauls(), sp, hl, Year, hh = hh_source()))
+  expect_match(ggplot2::get_labs(spread)$caption, "spread evenly")
+  expect_null(ggplot2::get_labs(keep)$caption)
+  expect_no_error(built(spread))
+})

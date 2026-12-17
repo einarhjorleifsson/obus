@@ -175,7 +175,12 @@ plain tibble, and the last draws it. Each rule that can be checked is a test in
 - **dplyr verbs only, lazy or in memory, identical results** (Principle 6). The
   exported functions and the book contain no SQL. The verbs aggregate in DuckDB,
   collect the small summary, and compute intervals in R from counts and sums
-  (Wilson for occurrence; a normal approximation floored at 0 for CPUE).
+  (Wilson for occurrence; a normal approximation floored at 0 for CPUE). The
+  one exception is `dr_summarise_cpue(interval = "bootstrap")`, which needs
+  each haul's rate and collects the non-zero ones (DATRAS is not big data). It
+  resamples every group from one fixed seed, after sorting its rates, so a
+  group's interval depends only on its own hauls and is the same lazy and in
+  memory; the session's random state is restored.
 - **No custom stat or geom.** `ggplot(lazy_tbl)` silently collects every row and
   ggplot2's stats run after that, so nothing can aggregate in the database
   through ggplot2. `fortify.tbl_lazy` therefore aborts with a pointer to the
@@ -435,6 +440,14 @@ not bit-identical, because some `NumberAtLength` values are fractional.
 - Most code in the mined corpus adds a hard-coded `+0.5`, right only for 1 cm
   classes and used for mean lengths and age-length keys, never for predicted
   weight. DATRASextra's width-aware version is off by one class (`TODO.md`).
+- **`dr_summarise_length(coarse = "spread")` is the one place obus infers below
+  the measured resolution**, and only for display. A class wider than 1 cm
+  (5 cm: some countries in NS-IBTS, mostly before 2002) is spread evenly over
+  the 1 cm classes it covers, which removes the comb such classes draw beside
+  1 cm ones and assumes the fish are spread evenly within the class. It is opt-in, totals per group
+  do not move, and the result says where it was assumed (`share_spread`, and a
+  caption in `autoplot()`). The published tables and `dr_hl_collapse()` never
+  do this; the collapse refuses to merge widths.
 
 ------------------------------------------------------------------------
 

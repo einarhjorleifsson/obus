@@ -20,7 +20,8 @@ Imports:
     httr2,
     lifecycle,
     opus,
-    rlang
+    rlang,
+    withr
 Suggests:
     broom,
     maps,
@@ -35,7 +36,6 @@ Suggests:
     testthat (>= 3.0.0),
     tibble,
     tidyr,
-    withr,
     worrms
 Remotes:
     DTUAqua/DATRAS/DATRAS,

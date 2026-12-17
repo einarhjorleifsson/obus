@@ -72,6 +72,10 @@ test_that("required arguments have no default, optional ones do, and nothing use
     a <- names(formals(fns()[[f]]))
     expect_lt(match("...", a), match("conf", a), label = f)
   }
+  expect_lt(match("...", names(formals(fns()[["dr_summarise_cpue"]]))),
+            match("interval", names(formals(fns()[["dr_summarise_cpue"]]))))
+  expect_lt(match("...", names(formals(fns()[["dr_summarise_length"]]))),
+            match("coarse", names(formals(fns()[["dr_summarise_length"]]))))
 })
 
 test_that("plots and summaries return what the docs promise", {

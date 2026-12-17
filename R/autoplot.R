@@ -250,8 +250,14 @@ autoplot.dr_summary <- function(object, ...,
                                               group = .data[[colour]]))
     p + ggplot2::geom_line() + ggplot2::scale_colour_viridis_d(name = colour)
   }
+  # a summary made with coarse = "spread" says where the even spread was assumed
+  spread <- "share_spread" %in% names(object) &&
+    any(object$share_spread > 0, na.rm = TRUE)
   p + ggplot2::labs(x = "length (cm), lower end of the class",
-                    y = gsub("\n", " ", v$label)) +
+                    y = gsub("\n", " ", v$label),
+                    caption = if (spread) {
+                      "Classes wider than 1 cm spread evenly over their 1 cm classes"
+                    }) +
     .dr_facets(facets) + ggplot2::theme_bw()
 }
 
