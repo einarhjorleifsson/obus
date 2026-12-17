@@ -7,6 +7,7 @@
 #
 #   dr_check_positions()   haul: end position missing, or copied from the shoot
 #   dr_check_weights()     haul x species: reported catch weight against lengths
+#   dr_check_units()       submission x species: lengths or weights in another unit
 #   dr_summarise_checks()  tested, failed and share, by whatever you group by
 #
 # Every check reads plain tables with ICES's field names and uses dplyr verbs
@@ -180,6 +181,214 @@ dr_check_weights <- function(data, ratio = 3) {
                   threshold = !!ratio,
                   pass = observed <= threshold & observed >= 1 / threshold) |>
     .dr_check_select(c(".id", "Valid_Aphia"))
+}
+
+#' Check units: lengths and catch weights reported on another scale
+#'
+#' For each submission (survey, country, year and quarter) and species, whether
+#' its lengths or its catch weights were reported in a unit other than the
+#' format's: lengths in millimetres under the centimetre code, or weights a
+#' power of ten off. A unit is a convention, so an error in one is shared by a
+#' whole submission, and this check tests the submission, not the haul. It
+#' reports the factor; nothing applies it.
+#'
+#' @details
+#' Three codes, each one row per submission and species:
+#'
+#' * `LEN_UNIT_SCALE`: `observed` is the submission's typical length over the
+#'   species' typical length in the other surveys. A haul's typical length is
+#'   the geometric mean of its length-class midpoints, weighted by the raised
+#'   numbers; a submission's and a survey's are the medians over their hauls.
+#'   The reference is the median of the other surveys' typical lengths: each
+#'   survey has one vote, and the submission's own survey none. It needs no
+#'   weights.
+#' * `LEN_UNIT_WEIGHT`: `observed` is the length factor the catch weights
+#'   imply: the submission's median of predicted over reported weight (the
+#'   comparison [dr_check_weights()] makes), to the power 1/b.
+#' * `WGT_UNIT`: `observed` is that median itself, a weight factor. `pass` is
+#'   `FALSE` only where the factor is a unit: within `tol` (in log10) of a power
+#'   of ten other than 1, with at least `share` of the submission's hauls within
+#'   `tol` of the same power. `threshold` is `tol`.
+#'
+#' The two length codes fail beyond `ratio` either way. Read together:
+#'
+#' * both length codes fail: a length unit, the lengths and the weights
+#'   agreeing that the lengths are off by the same factor;
+#' * `WGT_UNIT` fails: a weight unit (data-issues, entry B6). Through the
+#'   power 1/b a tenfold or hundredfold weight moves `LEN_UNIT_WEIGHT` by less
+#'   than the default `ratio`, so it usually passes;
+#' * `LEN_UNIT_SCALE` alone: lengths to another landmark; a survey whose fish
+#'   are of other sizes than everyone else's; a reference outvoted by surveys
+#'   whose own lengths are wrong; or a relation fitted from age data in the
+#'   same wrong unit as the lengths, which then agree with it;
+#' * `LEN_UNIT_WEIGHT` alone: a weight a thousandfold off, or wrong but not by
+#'   a unit.
+#'
+#' `pass` is `NA` where a code cannot judge:
+#'
+#' * all three, for a submission and species with fewer than `min_hauls` hauls;
+#' * `LEN_UNIT_SCALE`, where no other survey records the species;
+#' * the two weight codes, where the species' length-weight relation is not
+#'   fitted from the archive's own age data (`lw_source` other than
+#'   `"ca_fit"`): a borrowed relation is not biased, but it scatters too
+#'   widely to judge a weight;
+#' * `WGT_UNIT`, where the lengths fail `LEN_UNIT_SCALE` or cannot be judged:
+#'   at b near 3, lengths ten times too long and a weight a thousand times too
+#'   low give the same ratio, and only the lengths tell them apart.
+#'
+#' The reference comes from the whole release through [dr_con()], never from
+#' `data`, so a check run on one survey is the whole-archive check filtered to
+#' it. Its unit is wider than a haul, but it takes the hauls as `data`, like the
+#' other checks: the submissions tested are those of the hauls passed in, and
+#' only those hauls count towards them.
+#'
+#' @inheritParams dr_check_weights
+#' @param ratio How far apart, as a factor either way, a submission's lengths
+#'   may be from the reference, directly or as the weights imply them, before
+#'   it fails. Larger than 1. The default sits between the differences surveys
+#'   show by catching fish of other sizes (a survey of young fish reaches about
+#'   a fifth of the others' lengths) and a factor of ten.
+#' @param tol How close, in log10, a submission's median weight factor must be
+#'   to a power of ten to count as a unit. Between 0 and 0.5.
+#' @param share The share of a submission's hauls that must be within `tol` of
+#'   the same power of ten. Between 0 and 1.
+#' @param min_hauls The fewest hauls a submission and species needs to be
+#'   judged. A positive whole number.
+#'
+#' @return A table, lazy if `data` is, with `check`, `Valid_Aphia`, `Survey`,
+#'   `Year`, `Quarter`, `Country`, `observed`, `threshold` and `pass`.
+#' @seealso [dr_check_weights()] for the haul-level comparison,
+#'   [dr_summarise_checks()].
+#' @export
+#'
+#' @examples
+#' \dontrun{
+#' units <- dr_con("HH") |>
+#'   dplyr::filter(Survey == "NS-IBTS") |>
+#'   dr_check_units()
+#' # the submissions that fail, with their factor
+#' units |> dplyr::filter(!pass) |> dplyr::collect()
+#' dr_summarise_checks(units, Year, Country)
+#' }
+dr_check_units <- function(data, ratio = 5, tol = 0.15, share = 0.5,
+                           min_hauls = 3) {
+  .dr_require_cols(data, .dr_haul_cols, "dr_check_units")
+  .dr_check_units_args(ratio, tol, share, min_hauls)
+  out <- .dr_check_units(data, dr_con("HL_length"), dr_con("HL_summary"),
+                         dr_con("length_weight"), ratio, tol, share, min_hauls)
+  .dr_check_return(out, data)
+}
+
+.dr_check_units_args <- function(ratio, tol, share, min_hauls,
+                                 call = rlang::caller_env()) {
+  one <- function(x) is.numeric(x) && length(x) == 1L && !is.na(x)
+  if (!one(ratio) || ratio <= 1) {
+    cli::cli_abort(c("{.arg ratio} must be a single number larger than 1.",
+                     "x" = "Got {.val {ratio}}."), call = call)
+  }
+  if (!one(tol) || tol <= 0 || tol >= 0.5) {
+    cli::cli_abort(c("{.arg tol} must be a single number between 0 and 0.5.",
+                     "x" = "Got {.val {tol}}."), call = call)
+  }
+  if (!one(share) || share < 0 || share > 1) {
+    cli::cli_abort(c("{.arg share} must be a single number between 0 and 1.",
+                     "x" = "Got {.val {share}}."), call = call)
+  }
+  if (!one(min_hauls) || min_hauls < 1 || min_hauls != round(min_hauls)) {
+    cli::cli_abort(c("{.arg min_hauls} must be a single positive whole number.",
+                     "x" = "Got {.val {min_hauls}}."), call = call)
+  }
+  invisible(TRUE)
+}
+
+# The check, with its three tables injectable so that it is testable offline.
+# `len` and `smry` are the whole release: the reference lengths come from all of
+# `len`, the submissions from the hauls in `data`.
+.dr_check_units <- function(data, len, smry, lw, ratio, tol, share, min_hauls) {
+  .dr_check_known(c("LEN_UNIT_SCALE", "LEN_UNIT_WEIGHT", "WGT_UNIT"))
+  hauls <- dplyr::select(data, dplyr::all_of(.dr_haul_cols))
+  sub_key <- c("Survey", "Year", "Quarter", "Country", "Valid_Aphia")
+
+  # a haul's typical length: the mean log10 midpoint, weighted by raised numbers
+  haul_length <- function(x) {
+    x |>
+      dplyr::filter(n_haul > 0, length_cm > 0, !is.na(accuracy)) |>
+      dplyr::group_by(.id, Survey, Valid_Aphia) |>
+      dplyr::summarise(.L = sum(n_haul * log10(length_cm + accuracy / 2), na.rm = TRUE) /
+                         sum(n_haul, na.rm = TRUE),
+                       .groups = "drop")
+  }
+
+  # the reference: one vote per survey, the survey's own vote left out
+  by_survey <- haul_length(len) |>
+    dplyr::group_by(Survey, Valid_Aphia) |>
+    dplyr::summarise(.Ls = stats::median(.L, na.rm = TRUE), .groups = "drop")
+  reference <- by_survey |>
+    dplyr::select(Survey, Valid_Aphia) |>
+    dplyr::inner_join(dplyr::rename(by_survey, .Survey_o = Survey, .Ls_o = .Ls),
+                      by = "Valid_Aphia", na_matches = "na",
+                      relationship = "many-to-many") |>
+    dplyr::filter(Survey != .Survey_o) |>
+    dplyr::group_by(Survey, Valid_Aphia) |>
+    dplyr::summarise(.Lref = stats::median(.Ls_o, na.rm = TRUE), .groups = "drop")
+
+  lengths <- dplyr::semi_join(len, hauls, by = ".id", copy = TRUE) |>
+    haul_length() |>
+    dplyr::select(-Survey) |>
+    dplyr::inner_join(hauls, by = ".id", copy = TRUE) |>
+    dplyr::group_by(dplyr::across(dplyr::all_of(sub_key))) |>
+    dplyr::summarise(.Lsub = stats::median(.L, na.rm = TRUE), .n = dplyr::n(),
+                     .groups = "drop") |>
+    dplyr::left_join(reference, by = c("Survey", "Valid_Aphia"), na_matches = "na") |>
+    dplyr::mutate(check = "LEN_UNIT_SCALE",
+                  observed = 10^(.Lsub - .Lref),
+                  threshold = !!ratio,
+                  pass = dplyr::if_else(.n >= !!min_hauls,
+                                        observed <= threshold & observed >= 1 / threshold,
+                                        NA))
+
+  # the weights: dr_check_weights()'s comparison, aggregated to the submission
+  w <- .dr_check_weights(data, len, smry, lw, ratio = 2) |>
+    dplyr::mutate(.r = log10(observed)) |>
+    dplyr::select(dplyr::all_of(sub_key), .r)
+  w_sub <- w |>
+    dplyr::group_by(dplyr::across(dplyr::all_of(sub_key))) |>
+    dplyr::summarise(.m = stats::median(.r, na.rm = TRUE), .n = dplyr::n(),
+                     .groups = "drop") |>
+    dplyr::mutate(.k = round(.m))
+  near <- w |>
+    dplyr::inner_join(dplyr::select(w_sub, dplyr::all_of(sub_key), .k),
+                      by = sub_key, na_matches = "na") |>
+    dplyr::group_by(dplyr::across(dplyr::all_of(sub_key))) |>
+    dplyr::summarise(.share = mean(dplyr::if_else(abs(.r - .k) < !!tol, 1, 0), na.rm = TRUE),
+                     .groups = "drop")
+  weights <- w_sub |>
+    dplyr::left_join(near, by = sub_key, na_matches = "na") |>
+    dplyr::left_join(dplyr::select(lw, Valid_Aphia, b, lw_source),
+                     by = "Valid_Aphia", na_matches = "na") |>
+    dplyr::left_join(dplyr::select(lengths, dplyr::all_of(sub_key), .len_pass = pass),
+                     by = sub_key, na_matches = "na") |>
+    dplyr::mutate(.judged = lw_source == "ca_fit" & .n >= !!min_hauls)
+
+  len_weight <- weights |>
+    dplyr::mutate(check = "LEN_UNIT_WEIGHT",
+                  observed = 10^(.m / b),
+                  threshold = !!ratio,
+                  pass = dplyr::if_else(.judged,
+                                        observed <= threshold & observed >= 1 / threshold,
+                                        NA))
+  wgt_unit <- weights |>
+    dplyr::mutate(check = "WGT_UNIT",
+                  observed = 10^.m,
+                  threshold = !!tol,
+                  pass = dplyr::if_else(.judged & .len_pass,
+                                        !(.k != 0 & abs(.m - .k) < threshold &
+                                            .share >= !!share),
+                                        NA))
+
+  dplyr::union_all(.dr_check_select(lengths, "Valid_Aphia"),
+                   .dr_check_select(len_weight, "Valid_Aphia")) |>
+    dplyr::union_all(.dr_check_select(wgt_unit, "Valid_Aphia"))
 }
 
 #' Summarise checks: how many tested, how many failed, and the share

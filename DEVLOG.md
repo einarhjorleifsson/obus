@@ -2992,3 +2992,70 @@ spread (1976: 0.24 to 0.19), against 0.2 for an even spread.
 
 Tests: 238, none failed. `R CMD check` (no tests, vignettes or manual): 0
 errors, 0 warnings, 0 notes.
+
+## 2026-12-17 -- `dr_check_units()`: defaults set on the archive
+
+The phase-2 unit check of `PLAN-check-functions.md`: per submission (survey,
+country, year, quarter) and species, `LEN_UNIT_SCALE`, `LEN_UNIT_WEIGHT` and
+`WGT_UNIT`. Measured on tables-v2026.12, whole archive (54 s). The analysis it
+is the routine form of is `data-raw/CHECK_catch_weight_units.R`.
+
+**`ratio` = 5.** `LEN_UNIT_SCALE` has a reference for 101,705 submission ×
+species; the log10 factor has quartiles -0.08 and 0.07. Above, a separate bump
+at +1 (533 in 0.85–1.15) over a trough at +0.65–0.75 (71 in that 0.1 bin).
+Below, a smooth tail to about -0.7 and no bump at -1: surveys of young fish
+(DYFS, BTS, NSSS; turbot, lumpsucker, red gurnard, cod), which catch other
+sizes. A factor of 5 (+0.70) sits in the trough and below most of that tail. At
+3 instead, `LEN_UNIT_SCALE` fails 1,384 against 666, the extra mostly small
+fish in those surveys, and `WGT_UNIT` judges 161 fewer submissions, since it
+needs the lengths to pass. `LEN_UNIT_WEIGHT`: a hundredfold weight sits at
+100^(1/3) = 4.6 (bump at 0.6–0.75 in log10), a length unit at 10, so at 5 the
+code separates them only roughly, and the documentation reads the codes
+together rather than claiming that a weight unit fails it.
+
+**`tol` = 0.15.** Among CA-fitted submissions whose median weight factor is
+more than 10^0.5 off, the distance to the nearest power of ten falls from 5,751
+in 0–0.05 to 1,803, 555, 250 and 158 in the next 0.05 bins, against a flat
+background of about 110 per bin beyond 0.25: 0.1–0.15 is mostly real, 0.15–0.2
+half. It is the tolerance the chance tests in the analysis settled on.
+
+**`share` = 0.5, `min_hauls` = 3.** `WGT_UNIT`, tested and failed:
+
+| setting | tested | failed |
+|---|---|---|
+| defaults | 48,222 | 6,155 |
+| share 0 | 48,222 | 6,229 |
+| share 0.75 | 48,222 | 5,471 |
+| min_hauls 1 | 61,617 | 7,976 |
+| min_hauls 5 | 41,537 | 5,194 |
+| tol 0.1 | 48,222 | 5,744 |
+| tol 0.2 | 48,222 | 6,303 |
+
+`share` removes about 1% of the failures, those whose median sits on a power of
+ten that few hauls share. `min_hauls` 3 is the analysis's; below it a median is
+one or two hauls.
+
+**Against the analysis.** Submissions compared by both, CA-fitted: 63,227. Both
+call a weight unit in 6,120; the check alone in 35; the analysis alone in 73,
+mostly submissions split evenly or below `share`. Failing since 2004: NS-IBTS
+NO 2010–2015, tenfold (307 submissions); then 8 or fewer each (EVHOE FR, PT-IBTS
+PT, NS-IBTS SE, SP-PORC ES 2004–2006, BITS PL 2004, single others).
+
+**Length units** (both length codes fail, 57 submission × species): Capros aper
+in SP-PORC 2019–2022, 2024, 2025 and SP-NORTH 2016, 2017, 2019, 2020, 2024,
+2025, every other year passing; PT-IBTS 2025, eight elasmobranchs and a chimaera
+at a tenth; NS-IBTS FR cephalopods tenfold (Sepia officinalis 2007–2013,
+Todaropsis eblanae 2003–2009); SP-ARSA Nephrops 2000–2012; SP-NORTH 2011 six
+cephalopods; SP-NORTH Sardina pilchardus 2021–2023; BTS-VIII FR 2014–2016
+Chelidonichthys obscurus and 2014 Argyrosomus regius (with EVHOE) at a tenth.
+
+**What it cannot settle.** `LEN_UNIT_SCALE` fails where the weights cannot
+judge in 577: mostly species with no CA-fitted relation, whose lengths are
+tenfold in one survey (rattails in SP-PORC and Can-Mar, Maurolicus in SP-NORTH,
+Nephrops in NS-IBTS and SWC-IBTS) or survey-specific (Parapenaeus
+longirostris, SP-ARSA about 60 times PT-IBTS). It fails alone in 32, 27 of them
+Can-Mar's Nezumia bairdii at about 9: the weights agree with those lengths
+because the relation is fitted from age data in the same scale, so the check
+cannot say which survey is right.
+
+Tests: the unit check on a five-survey synthetic archive, eager and lazy.

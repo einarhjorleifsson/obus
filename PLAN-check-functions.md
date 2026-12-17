@@ -241,9 +241,12 @@ outvoted by a survey whose own lengths are wrong.
 
 Its unit is wider than a haul, but it takes the hauls as `data` like the other
 haul checks (decision 1): the submissions tested are those of the hauls passed
-in. Its defaults (`ratio`, the tolerance around a power of ten, the share of
-hauls that must agree) are set on measurement when it is built, and the
-measurement goes in `DEVLOG.md`.
+in. It is built, and its defaults were set on the archive (`DEVLOG.md`,
+2026-12-17): `ratio` 5, between the sizes surveys of young fish catch and a
+factor of ten; `tol` 0.15; `share` 0.5; `min_hauls` 3. Through the power 1/b a
+hundredfold weight moves `LEN_UNIT_WEIGHT` by about 4.6, so the codes are read
+together rather than `LEN_UNIT_WEIGHT` alone. Its article entries are not yet
+switched to it.
 
 ---
 
@@ -261,9 +264,9 @@ depend on them.
 **Phase 2: the simple record checks.** `dr_check_ranges()`,
 `dr_check_links()`, `dr_check_keys()`, the B1, A11 and spread parts of
 `dr_check_dependencies()`, `dr_check_coverage()` and `dr_check_taxa()`, and
-`dr_check_units()`, which builds on phase 1's weight comparison and needs no
-refactoring. The corresponding article entries switch to the functions as each
-one lands.
+`dr_check_units()` (built), which builds on phase 1's weight comparison and
+needs no refactoring. The corresponding article entries switch to the functions
+as each one lands.
 
 **Phase 3: the count chain and the repeats.** First move the classification
 out of `data-raw/DATASET_hl_flag.R` into an internal function, have the build
