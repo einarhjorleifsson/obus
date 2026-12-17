@@ -1,0 +1,324 @@
+---
+title: "DATRAS survey data report"
+subtitle: "A demonstration template for IMBUS T4.1"
+date: today
+format:
+  html:
+    embed-resources: true
+    toc: true
+    code-fold: true
+    code-summary: "code"
+    fig-width: 8
+params:
+  survey: "BITS"
+  quarter: 1
+  year_from: 1991
+  year_to: 2025
+  species: "Gadus morhua, Pleuronectes platessa, Clupea harengus"
+execute:
+  message: false
+  warning: false
+---
+
+<!--
+Render for another survey, period or set of species with, for example:
+  quarto render survey-report.qmd -P survey:NS-IBTS -P quarter:3 \
+    -P year_from:1998 -P "species:Gadus morhua, Melanogrammus aeglefinus"
+Leave out the current, partial year: it looks like a collapse in coverage.
+-->
+
+```{r setup}
+library(obus)
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+theme_set(theme_minimal(base_size = 11))
+
+survey    <- params$survey
+quarter   <- as.integer(params$quarter)
+year_from <- as.integer(params$year_from)
+year_to   <- as.integer(params$year_to)
+# Not `species`: HL_summary has a column of that name (the common name), and
+# inside filter() a column wins over a variable of the same name.
+latin_names <- trimws(strsplit(params$species, ",")[[1]])
+
+# The hauls this report is about, as a lazy table; everything below joins to it.
+hh <- dr_con("HH") |>
+  filter(Survey == survey, Quarter == quarter,
+         Year >= year_from, Year <= year_to)
+hh_df <- collect(hh)
+
+# Consecutive years as "1991-1994, 1997".
+year_ranges <- function(y) {
+  y <- sort(unique(y))
+  runs <- split(y, cumsum(c(1, diff(y) != 1)))
+  paste(vapply(runs, function(r) if (length(r) == 1) as.character(r)
+                     else paste(min(r), max(r), sep = "-"), ""), collapse = ", ")
+}
+```
+
+**Survey:** `r survey`, quarter `r quarter`, `r year_from`–`r year_to`:
+`r format(nrow(hh_df), big.mark = ",")` hauls from
+`r n_distinct(hh_df$Country)` countries.
+**Species for the per-species checks:** `r paste0("*", latin_names, "*", collapse = ", ")`.
+
+Every file submitted to DATRAS passes ICES's DATSU screening before upload:
+vocabulary, range and logical checks on each value, with critical errors
+blocking the upload. So a check of one value at a time finds little in the
+archive. What gets through is records that are each valid but inconsistent
+with each other. This report looks for those the way a survey group would:
+country beside country, year beside year. A step in one country's series is
+usually a submission event, not biology.
+
+The checks are ordered by how much they can move a product. Nothing here
+corrects anything; each check points at records that the submitting institute
+can confirm or resubmit. The usual exploration plots (catch composition,
+length distributions, age-length keys) are left out; they exist elsewhere.
+
+# What was submitted
+
+```{r coverage}
+#| fig-height: 3
+hauls <- hh_df |> count(Country, Year, name = "hauls")
+
+ggplot(hauls, aes(Year, Country, fill = hauls)) +
+  geom_tile(colour = "white") +
+  scale_fill_gradient(low = "grey85", high = "navy") +
+  labs(x = NULL, y = NULL)
+```
+
+```{r validity}
+hh_df |>
+  count(Country, HaulValidity) |>
+  pivot_wider(names_from = HaulValidity, values_from = n, values_fill = 0) |>
+  knitr::kable(caption = "Hauls by `HaulValidity` (V valid, I invalid, others per the ICES vocabulary).")
+```
+
+```{r map}
+#| fig-height: 5
+ggplot(hh_df, aes(ShootLongitude, ShootLatitude, colour = Country)) +
+  annotation_map(map_data("world"), fill = "grey85", colour = "grey60") +
+  geom_point(size = 0.3) +
+  coord_quickmap() +
+  labs(x = NULL, y = NULL) +
+  guides(colour = guide_legend(override.aes = list(size = 2)))
+```
+
+# Catch weight per fish
+
+A catch weight divided by the number of fish is the weight of an average fish.
+That cannot drift far between countries fishing the same survey in the same
+year. A country sitting a constant factor away from the others (10, 100, 1000)
+is a unit: weights recorded in another unit than the grams the field asks for.
+Each value passes screening; only the comparison shows it.
+
+```{r weight-per-fish}
+#| fig-height: 7
+per_fish <- dr_con("HL_summary") |>
+  filter(Survey == survey, Quarter == quarter,
+         Year >= year_from, Year <= year_to, latin %in% latin_names) |>
+  inner_join(hh |> select(.id, Country), by = ".id") |>
+  filter(n_totalnumber > 0, w_haul > 0) |>
+  mutate(g = w_haul / n_totalnumber) |>
+  group_by(latin, Country, Year) |>
+  summarise(median_g = median(g, na.rm = TRUE), records = n(), .groups = "drop") |>
+  collect() |>
+  # The reference is the species' typical weight over every country and year,
+  # not each year's: where most countries in a year share one error, a
+  # yearly reference would flag the one country that got it right.
+  group_by(latin) |>
+  mutate(ratio = median_g / median(median_g)) |>
+  ungroup()
+
+# Missing years as NA, so a line breaks over a gap instead of bridging it.
+ggplot(complete(per_fish, latin, Country, Year = year_from:year_to),
+       aes(Year, median_g, colour = Country)) +
+  geom_line(na.rm = TRUE) +
+  geom_point(size = 0.8, na.rm = TRUE) +
+  scale_y_log10() +
+  facet_wrap(~ latin, ncol = 1, scales = "free_y") +
+  labs(x = NULL, y = "median grams per fish (log scale)")
+```
+
+```{r weight-table}
+off <- per_fish |>
+  filter(ratio < 1 / 20 | ratio > 20) |>
+  group_by(latin, Country) |>
+  summarise(years = year_ranges(Year),
+            r = median(ratio),
+            .groups = "drop") |>
+  mutate(`typical factor` = ifelse(r < 1, paste0("1/", signif(1 / r, 1)),
+                                   paste0(signif(r, 1), "x"))) |>
+  select(-r)
+
+if (nrow(off)) {
+  knitr::kable(off, caption = paste(
+    "Country-years whose median weight per fish is more than twenty times",
+    "away from the species' typical weight in this survey (the median over",
+    "all countries and years). 1/100 is a hundredfold too low."))
+} else {
+  cat("No country-year is more than twenty times away from the others.")
+}
+```
+
+**Does it move a product?** Yes, and it can manufacture one: a biomass series
+built on these weights steps up by the same factor on the date each country
+changed its unit. Numbers and lengths in the same records are unaffected.
+
+# Two routes to a catch total
+
+A haul's catch of a species can be counted twice over: as the submitted
+`TotalNumber`, and by raising the length measurements with
+`SubsamplingFactor`. Where the two disagree, the pattern of disagreement often
+says why: a length distribution submitted twice, a raising factor lost or
+reset to 1. `{obus}` classifies each disagreement in `hl_flag`. Only the codes
+of kind `suspect` and `unexplained` are shown here; the others record
+properties of the data (a species counted but never measured), not errors.
+
+```{r flags}
+#| fig-height: 3
+records <- dr_con("HL_summary") |>
+  filter(Survey == survey, Quarter == quarter,
+         Year >= year_from, Year <= year_to) |>
+  distinct(.id, Valid_Aphia) |>
+  inner_join(hh |> select(.id, Country, Year), by = ".id") |>
+  count(Country, Year, name = "records") |>
+  collect()
+
+flagged <- dr_con("hl_flag") |>
+  inner_join(dr_con("hl_flag_code") |>
+               filter(kind %in% c("suspect", "unexplained")) |>
+               select(code, kind, label),
+             by = "code") |>
+  inner_join(hh |> select(.id, Country, Year), by = ".id")
+
+share <- flagged |>
+  distinct(.id, Valid_Aphia, Country, Year) |>
+  count(Country, Year, name = "flagged") |>
+  collect() |>
+  right_join(records, by = c("Country", "Year")) |>
+  mutate(flagged = coalesce(flagged, 0L), share = flagged / records)
+
+ggplot(share, aes(Year, Country, fill = share)) +
+  geom_tile(colour = "white") +
+  scale_fill_gradient(low = "grey95", high = "darkred", labels = scales::percent) +
+  labs(x = NULL, y = NULL,
+       fill = "haul-species\nrecords flagged")
+```
+
+```{r flag-table}
+flag_table <- flagged |>
+  count(kind, code, label, Country) |>
+  collect() |>
+  pivot_wider(names_from = Country, values_from = n, values_fill = 0,
+              names_sort = TRUE) |>
+  arrange(kind, code)
+
+if (nrow(flag_table)) {
+  knitr::kable(flag_table, caption = paste(
+    "Haul-species records by flag. The meaning of each code is in",
+    "`dr_con(\"hl_flag_code\")`."))
+} else {
+  cat("No record carries a suspect or unexplained flag.")
+}
+```
+
+**Does it move a product?** Anything built from length measurements (numbers at
+length, and totals summed from them) is wrong for these records; a length
+distribution submitted twice doubles it. The submitted total is usually the one
+to trust there.
+
+# Haul positions
+
+Where the gear went in (`ShootLatitude`, `ShootLongitude`) and where it came
+out (`HaulLatitude`, `HaulLongitude`). An end position identical to the shoot
+position is not rounding: it is the shoot position copied into the other
+field, and it gives a tow of zero distance instead of an honest gap.
+In the upper panel a blank cell is a year with no end positions at all.
+
+```{r positions}
+#| fig-height: 4.5
+positions <- hh_df |>
+  group_by(Country, Year) |>
+  summarise(`no end position` = mean(is.na(HaulLatitude) | is.na(HaulLongitude)),
+            `end position = shoot position` =
+              mean(ShootLatitude == HaulLatitude & ShootLongitude == HaulLongitude,
+                   na.rm = TRUE),
+            .groups = "drop") |>
+  pivot_longer(-c(Country, Year), names_to = "check", values_to = "share")
+
+ggplot(positions, aes(Year, Country, fill = share)) +
+  geom_tile(colour = "white") +
+  scale_fill_gradient(low = "grey95", high = "darkred", labels = scales::percent,
+                      na.value = "white") +
+  facet_wrap(~ check, ncol = 1) +
+  labs(x = NULL, y = NULL, fill = "share of hauls")
+```
+
+**Does it move a product?** Towed distance from positions, and the swept area
+and density built on it.
+
+# Values outside their declared range
+
+ICES's field descriptions declare a range for most numeric fields in HH. Values
+outside it are mostly placeholders (a zero, a 999) that were never declared as
+missing, and so get averaged in as real numbers.
+
+```{r ranges}
+declared <- opus::op_dict("HH") |>
+  filter(!is.na(range_min), !is.na(range_max),
+         r_type %in% c("integer", "numeric"), name %in% names(hh_df)) |>
+  transmute(field = name, lo = as.numeric(range_min), hi = as.numeric(range_max))
+
+breaches <- declared |>
+  rowwise() |>
+  reframe(field, `declared range` = paste(lo, hi, sep = " to "),
+          Country = hh_df$Country, value = hh_df[[field]], lo, hi) |>
+  filter(!is.na(value), value < lo | value > hi) |>
+  group_by(field, `declared range`, Country) |>
+  summarise(hauls = n(),
+            `values seen` = paste(head(sort(unique(value)), 5), collapse = ", "),
+            .groups = "drop")
+
+if (nrow(breaches)) {
+  knitr::kable(breaches)
+} else {
+  cat("Every value lies inside its declared range.")
+}
+```
+
+**Does it move a product?** Only through the fields an analysis uses: gear
+geometry and speed for swept area, `HaulDuration` for any rate per hour.
+
+# Age records
+
+Age records (CA) should each name a haul in HH, and an age or a weight should
+be one a fish can have.
+
+```{r ages}
+ages <- dr_con("CA") |>
+  filter(Survey == survey, Quarter == quarter,
+         Year >= year_from, Year <= year_to) |>
+  left_join(dr_con("HH") |> distinct(.id) |> mutate(in_hh = 1L), by = ".id") |>
+  group_by(Country) |>
+  summarise(records             = n(),
+            `name no haul`      = sum(as.integer(is.na(in_hh)), na.rm = TRUE),
+            `age below 0`       = sum(as.integer(Age < 0), na.rm = TRUE),
+            `age 99`            = sum(as.integer(Age == 99), na.rm = TRUE),
+            `individual weight 0` = sum(as.integer(IndividualWeight == 0), na.rm = TRUE)) |>
+  collect() |>
+  arrange(Country)
+
+knitr::kable(ages, format.args = list(big.mark = ","))
+```
+
+**Does it move a product?** Mean age and age-length keys, through negative ages
+and ages of 99; anything joining age records to hauls, through the records that
+name none (an inner join drops them silently).
+
+# How this report is made
+
+Every number is computed when the report renders, from the published tables
+(`dr_con()` in `{obus}`, version `r packageVersion("obus")`), so a
+resubmission shows up the next time it is rendered. The code uses dplyr verbs
+only; the large tables stay in DuckDB and only the summaries are collected.

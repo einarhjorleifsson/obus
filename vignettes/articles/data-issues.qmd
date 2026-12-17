@@ -1,6 +1,6 @@
 ---
 title: "DATRAS data issues"
-subtitle: "What the archive's records cannot settle on their own — a register for data providers, survey groups and the ICES Data Centre."
+subtitle: "What the archive's records cannot settle on their own, and the checks that find it — a register for data providers, survey groups and the ICES Data Centre."
 bibliography: references.bib
 link-citations: true
 format:
@@ -57,6 +57,12 @@ it and who can answer it.
 **Every number here is measured when the page is rendered.** When a record is
 corrected and resubmitted, the next render shows the difference, so the page
 doubles as a status report on the archive it describes.
+
+**Everything here passed screening at upload.** Each entry is a record that is
+valid value by value and wrong in combination, which is why each also names the
+routine check that would find it. [From this register to a routine
+check](#routine-checks) collects those checks, for anyone building a routine
+report on survey data.
 
 ## How much of the archive this concerns
 
@@ -153,7 +159,8 @@ Each entry shows **a real record**, so its shape is visible; **how far it
 reaches**, measured; **whether it moves a product** — numbers or biomass per
 haul, a length distribution, an index — and could produce a trend or contrast
 that is not there; **what `{obus}` does**, and the `hl_flag` code that marks
-it; and **the question**, addressed to whoever can answer it. The entries are
+it; **the routine check** that would find it, and at what level to report it;
+and **the question**, addressed to whoever can answer it. The entries are
 grouped by who that is. [The register at a glance](#at-a-glance) collects
 them, with their status.
 
@@ -231,6 +238,10 @@ once and counting it twice.
 the raised length frequencies as `n_haul`, side by side, and decides between
 category readings record by record by checking each category's own arithmetic
 ([A4](#totalnumber-across-categories)).
+
+**As a routine check.** None at the level of a record: this is the definition every count check
+has to assume. A routine report should say which reading it applies, and how
+much of the data fits it.
 
 **For ICES.** Which definition is authoritative, and from what date? And can
 the archive say, per record, which definition it was submitted under?
@@ -346,6 +357,11 @@ own. Sexes that do not reconcile, or that have no length data to check
 against, fall back to collapsing duplicate values, but only among values no
 reconciling sex has already claimed.
 
+**As a routine check.** Per haul, species, category and record type with more than one sex:
+does one `TotalNumber` repeat on every sex row, and does each sex's own length
+rows support its value? Reported as a share by survey and country, because a
+share near all or none is a house style, settled by one answer.
+
 **For ICES.** Is a `TotalNumber` repeated across sex rows meant as the category
 total, or as each sex's own? If the former, should the sexed rows carry it at
 all?
@@ -398,6 +414,10 @@ the number of sex rows it was written on.
 the opposite of the count treatment in [A2](#totalnumber-across-sex-rows). The
 asymmetry is forced by the data, not chosen: the reconciliation that
 arbitrates counts has no weight equivalent.
+
+**As a routine check.** The same test for `SpeciesCategoryWeight`, reported as a share by
+country. A weight has no per-row arithmetic to say which reading is meant, so
+the report can only show where the question arises.
 
 **For ICES.** The same question as A2, for weight. Because there is no
 cross-check: is there any field a consumer can use to tell a repeated weight
@@ -468,6 +488,10 @@ doubles in the haul (or more, with more categories) — in numbers and in weight
 its key, so a shared value is counted once rather than once per category. A
 category whose own data reconciles is still credited separately.
 
+**As a routine check.** Per haul and species with more than one `SpeciesCategory`: does each
+category's `TotalNumber` match its own raised length rows, or the sum over the
+categories? The second, reported by survey and country.
+
 **For ICES.** When two categories carry one identical `TotalNumber`, is that
 the species total for both strata — as the record above demonstrates — or a
 submission error? And under `R`, where no sub-category convention is
@@ -536,6 +560,10 @@ DYFS weight per hour by about 2%.
 is the same on every record once, sums totals that genuinely differ, and always
 sums `n_haul`, because the length rows behind it are never repeated across
 record types.
+
+**As a routine check.** Per haul and species with more than one `SpeciesValidity`: are the
+submitted totals identical across the record types? Identical is a restatement,
+which a summary must not add up; different is the rare case to list.
 
 **For ICES.** Is the total on a second record type meant to restate the
 species total, or to add to it? And for the NL-BSAS pairs: is the second total
@@ -702,6 +730,12 @@ is a design decision rather than a footnote.
 `n_totalnumber` from the submission, `n_haul` from the raised lengths — never
 averaged and never silently preferred.
 
+**As a routine check.** The two routes compared per haul, species and category, each
+disagreement classified as `hl_flag` does, and only the `suspect` and
+`unexplained` kinds reported, per survey, country and year. Fish and the rest
+are reported apart, since for species counted but not measured the routes are
+not expected to agree.
+
 **For ICES.** When the two routes disagree by more than rounding, which is
 authoritative? And should the format ask submitters to raise the sample once
 rather than row by row, so that the two can agree?
@@ -790,6 +824,9 @@ group where the implied factor is above 1, which is concentrated in Can-Mar.
 carry `CNT_SF_MISSING`. An absent mandatory field means *no information was
 supplied*, which is not the same statement as `1`.
 
+**As a routine check.** A mandatory field left empty, reported with what the record's own
+fields imply it should have held: here `TotalNumber / SubsampledNumber`.
+
 **For ICES.** Should a missing `SubsamplingFactor` be read as 1, as unknown, or
 reconstructed as `TotalNumber` / `SubsampledNumber`? The groups with an
 implied factor above 1 show the first is not safe; whether the third is safe
@@ -876,6 +913,10 @@ a catch weighed once and the same catch counted per sub-category — large,
 because sub-category sampling is used precisely on the big catches. The R
 repeats are small archive-wide and concentrated in one submission.
 
+**As a routine check.** One weight on two category codes, reported under `DataType` R only.
+Under P it is the documented convention ([D](#what-is-not-an-error)), and
+reporting it would bury the cases that are not.
+
 **For ICES.** Do the R repeats follow a convention that should be documented,
 or are they submission errors? And should P records sharing a weight across
 *main* categories, which the memo does not describe, be collapsed too?
@@ -926,6 +967,10 @@ The weight path ignores `LengthType`, so `w_haul` is not inflated.
 **What `{obus}` does.** Keeps both copies, because `LengthType` genuinely
 splits other records and merging on a hypothesis would lose those.
 
+**As a routine check.** Uniqueness of the length record with `LengthType` left out of the key:
+a series that repeats class for class under a second code is one measurement
+written twice.
+
 **For ICES and the submitting institute.** Are the `LengthType` codes
 non-convertible measurement definitions? If so, are these series one
 measurement submitted twice?
@@ -966,6 +1011,10 @@ understated by a wrong long duration; neither is visible downstream.
 
 **What `{obus}` does.** `NA`, never `0` and never `Inf`, for a non-positive
 duration (`REC_DUR_NONPOS`). Long durations are used as submitted.
+
+**As a routine check.** The declared range, with values outside it listed per survey and
+country. A zero or negative duration is reported as missing, because every rate
+per hour divides by it.
 
 **For ICES and the survey group.** Is a zero `HaulDuration` a missing value
 that should have been `-9`? A negative one cannot be anything else, and both
@@ -1016,6 +1065,10 @@ decades mixes scales unless it is harmonised first.
 
 **What `{obus}` does.** Nothing; it publishes no maturity product, for this
 reason.
+
+**As a routine check.** A coded field whose code list is set by another field: a maturity code
+needs `MaturityScale`, and must belong to the scale it names. Reported per
+survey, country and decade.
 
 **For ICES and the survey groups.** Can `MaturityScale` be made mandatory and
 back-filled where the scale is known, and the codes that contradict it
@@ -1071,6 +1124,9 @@ dr_con("HL_summary") |>
 
 **What `{obus}` does.** Applies the factor as submitted; a reported value is
 not second-guessed.
+
+**As a routine check.** `SubsamplingFactor` of at least 1; equivalently, a catch never
+smaller than the number of fish measured, which `HL_summary` alone can test.
 
 **For the submitting institutes.** Which half of the record is wrong — the
 factor, or the counts it was applied to?
@@ -1140,6 +1196,10 @@ instructs, understates these catches by up to the factor — over a hundredfold.
 **What `{obus}` does.** Applies both multipliers and flags the records
 `CNT_C_SUBFACTOR_CONFLICT`.
 
+**As a routine check.** The dependencies between fields (here: `DataType` C requires a factor
+of 1). Where one fails, which reading reproduces the reported `TotalNumber`
+says which field is wrong, and the report can say so.
+
 **For the submitting institutes.** Is the `DataType` wrong on these hauls, or
 the factor? They pass upload validation, and nearly all carry `HaulValidity`
 `V`.
@@ -1185,6 +1245,10 @@ alone.
 length distribution.
 
 **What `{obus}` does.** Drops them.
+
+**As a routine check.** A length row reports at least one fish; and a record's three counts
+(`NumberAtLength` summed, `SubsampledNumber`, `TotalNumber`) agree through its
+factor.
 
 **For the submitting institutes.** Is a zero `NumberAtLength` a presence
 marker, a placeholder, or an error? And on the record above, which of the three
@@ -1237,6 +1301,10 @@ length, and any total or rate summed from them — doubles for these records.
 
 **What `{obus}` does.** Flags; keeps both copies; prefer the reported total for
 these records.
+
+**As a routine check.** Uniqueness of the record's own key: a length class twice within one
+haul, species, sex, development stage and category is a duplicate. The same
+test across category codes is still open ([E](#what-remains-open)).
 
 **For the submitting institutes.** Are these distributions submitted twice, and
 can they be resubmitted once?
@@ -1312,55 +1380,143 @@ understated wherever this happens; built on the totals route, they are not.
 `CNT_SF_RESET` or `CNT_RAISE_LOST`. Treat Can-Mar separately and prefer the
 reported total.
 
+**As a routine check.** The [A6](#two-routes-to-a-catch-total) comparison, summarised per
+survey. When one survey's disagreements share a shape — here whole fish, at a
+factor of 1, with `SubsampledNumber` siding with the lengths — it is one
+practice, to be asked about once.
+
 **For the submitting institute.** Does Can-Mar record fish in `TotalNumber`
 that are deliberately not length-measured, and if so, is that intended under
 the format?
 
-## B6. BITS catch weights a hundredfold too low, 1991–2002 {#bits-weight-unit}
+## B6. Catch weights a hundredfold too low {#bits-weight-unit}
 
-What a single fish weighs is the one diagnostic a weight field cannot escape.
-In the early BITS first-quarter survey, for three common species:
+A haul's catch weight can be had two ways: as reported, in
+`SpeciesCategoryWeight`, and from the same record's length measurements through
+what a fish of each length weighs. The two come from different fields by
+different routes, so where they agree neither is likely to be wrong.
+`dr_check_weights()` sets one against the other for every haul and species,
+as the ratio of the weight the lengths predict to the weight reported:
+
+```{r}
+lw_check <- dr_check_weights(dr_con("HH"))
+lw_quantiles <- quantile(pull(lw_check, observed), c(0.25, 0.5, 0.75, 0.95))
+lw_quantiles
+```
+
+Half of all haul-species records lie between
+`r round(lw_quantiles[["25%"]], 2)` and `r round(lw_quantiles[["75%"]], 2)`,
+around a median of `r round(lw_quantiles[["50%"]], 2)`. But one in twenty is
+out by a factor of `r signif(lw_quantiles[["95%"]], 1)` or more, and those
+records are not scattered.
+Summarised by survey, country, quarter and year:
 
 ```{r}
 #| fig-width: 7.5
-#| fig-height: 3.6
-#| fig-alt: "Median grams per fish by year in BITS quarter 1, for Denmark, Germany and Sweden. Denmark and Germany sit around two orders of magnitude below Sweden until 1994 and 2002 respectively, then rise to the Swedish level."
-g_per_fish <- dr_con("HL") |>
-  filter(Survey == "BITS", Quarter == 1, Year <= 2006,
-         Valid_Aphia %in% c(126436, 127143, 126417),      # cod, plaice, herring
-         Country %in% c("DE", "DK", "SE")) |>
-  distinct(.id, Year, Country, Valid_Aphia, TotalNumber, SpeciesCategoryWeight) |>
-  filter(TotalNumber > 0, SpeciesCategoryWeight > 0) |>
-  mutate(g = SpeciesCategoryWeight / TotalNumber) |>
-  collect() |>
-  group_by(Year, Country) |>
-  summarise(median_g = median(g), .groups = "drop")
+#| fig-height: 5
+#| fig-alt: "Median ratio of predicted to reported catch weight by year, one point per country and quarter, in four panels: BITS, DYFS, NS-IBTS and SWC-IBTS. Most points lie at 1. In NS-IBTS a band of points sits at 100 for every year before 2004 and none after; BITS has a band at 100 in the 1990s; a short band at 10 appears in NS-IBTS around 2010 to 2015."
+lw_country_year <- lw_check |>
+  dr_summarise_checks(Survey, Country, Quarter, Year) |>
+  filter(n_tested >= 5) |>
+  select(Survey, Country, Quarter, Year, records = n_tested, ratio = median_observed)
+affected_surveys <- unique(lw_country_year$Survey[lw_country_year$ratio > 3])
 
-ggplot(g_per_fish, aes(Year, median_g, colour = Country)) +
-  geom_line() + geom_point(size = 1) +
-  scale_y_log10() +
-  labs(x = NULL, y = "median grams per fish (log scale)", colour = NULL) +
+lw_country_year |>
+  filter(Survey %in% affected_surveys) |>
+  ggplot(aes(Year, ratio, colour = ratio > 3)) +
+  geom_hline(yintercept = c(1, 10, 100), colour = "grey85") +
+  geom_point(size = 0.9) +
+  scale_y_log10(breaks = c(0.1, 1, 10, 100, 1000)) +
+  scale_colour_manual(values = c(`FALSE` = "grey60", `TRUE` = "darkred"), guide = "none") +
+  facet_wrap(~ Survey) +
+  labs(x = NULL, y = "predicted / reported catch weight (log scale)") +
   theme_minimal(base_size = 11)
 ```
 
-German and Danish fish weigh a few grams; Swedish fish from the same survey,
-quarter and years weigh what a fish of their length weighs. The lengths in the
-same records are normal. The error corrects on a date per country — Denmark
-after 1994, Germany after 2002 — and its size, about two orders of magnitude,
-points at a unit: weights recorded in hundreds of grams in a field defined as
-grams. The IBTSWG has recorded exactly this kind of correction before, against
-another submission [@ices2026ibtswg].
+Every survey, country and quarter with a run of years where the median is
+more than threefold, with the runs at a factor of about ten, a hundred and a
+thousand listed apart:
 
-**Does it move a product? Yes, and it can manufacture one.** A BITS biomass
-series from the reported weights rises by more than a hundredfold across the
-correction dates, for every species. Numbers and lengths are unaffected.
+```{r}
+year_runs <- function(y) {
+  y <- sort(unique(y))
+  runs <- split(y, cumsum(c(1, diff(y) != 1)))
+  paste(vapply(runs, function(r) if (length(r) == 1) as.character(r)
+                                 else paste(min(r), max(r), sep = "-"), ""),
+        collapse = ", ")
+}
 
-**What `{obus}` does.** Nothing: no flag catches it. The records are
-self-consistent and merely impossible, and every `hl_flag` test is a test of a
-record against itself.
+unit_runs <- lw_country_year |>
+  filter(ratio > 3) |>
+  mutate(order = 10^round(log10(ratio)))       # 10, 100 or 1000
 
-**For the submitting institutes.** What unit were BITS catch weights recorded
-in before the correction dates, and can the records be resubmitted in grams?
+unit_runs |>
+  group_by(Survey, Country, Quarter, order) |>
+  summarise(years = year_runs(Year), factor = signif(median(ratio), 2),
+            records = sum(records), .groups = "drop") |>
+  arrange(Survey, Country, Quarter, order) |>
+  select(-order) |>
+  print(n = Inf)
+```
+
+```{r, include = FALSE}
+# the latest date the ICES Data Centre recalculated a haul whose catches are
+# still a hundredfold too low
+last_recalc <- lw_check |>
+  filter(observed > 30) |>
+  semi_join(filter(unit_runs, order == 100),
+            by = c("Survey", "Country", "Quarter", "Year"), copy = TRUE) |>
+  inner_join(select(dr_con("HH"), .id, DateofCalculation), by = ".id") |>
+  summarise(last = max(DateofCalculation, na.rm = TRUE)) |>
+  pull(last)
+```
+
+In the North Sea IBTS this is a documented error. The working group traced it
+to the unit: until the DATRAS exchange format of 2003, catch weight was
+reported in units of 100 g, and the format changed it to grams without the
+historical records being converted [see section 3.3 and Annex 8 of
+@ices2022ibtswg]. It
+asked each country to check its years and report a conversion factor to the
+ICES Data Centre, for correction by multiplication. For England a national
+database has since reconciled it exactly, and found the catch also raised to
+an hour without `DataType` saying so [@ices2026ibtswg, WD 4]. In the archive as
+served today the North Sea runs are still there:
+`r n_distinct(paste(unit_runs$Country[unit_runs$Survey == "NS-IBTS"]))`
+countries, the last hundredfold year
+`r max(unit_runs$Year[unit_runs$Survey == "NS-IBTS" & unit_runs$ratio > 30])`.
+A recent `DateofCalculation` is not evidence of a correction: the catches
+still a hundredfold too low are on hauls the ICES Data Centre recalculated as
+late as `r format(last_recalc, "%Y")`.
+
+The same error runs through BITS and SWC-IBTS, which the working group did not
+examine. Not every run fits its explanation: some are tenfold rather than a
+hundredfold, and `r n_distinct(paste(unit_runs$Survey, unit_runs$Country)[unit_runs$Year > 2003])`
+survey-countries have runs after 2003, which the format change cannot account
+for. Those are questions for their institutes one by one.
+
+A median over all species in a country-year hides an error confined to one
+species; the per-record ratio, `observed` in `lw_check`, is there for that
+finer check.
+
+**Does it move a product? Yes, and it can manufacture one.** A biomass series
+built from the reported weights rises a hundredfold where each run ends — for
+most of the North Sea countries, in 2004. Numbers and lengths are unaffected,
+and a biomass built from the lengths instead is not affected either.
+
+**What `{obus}` does.** No `hl_flag` code catches it: those tests use only the
+record's own arithmetic, and this one needs to know what a fish of a given
+length weighs. `dr_check_weights()` runs the comparison, as the check
+`WGT_VS_LENGTH`; it reports, and corrects neither side.
+
+**As a routine check.** The reported catch weight against the weight its own
+lengths predict, summarised per survey, country, quarter and year. A median
+ratio near 10, 100 or 1000 names the unit, and the reference comes from
+outside the data being checked, so it cannot side with an error that is the
+majority in a survey and quarter.
+
+**For the submitting institutes and ICES.** What unit were these catch weights
+recorded in? And of the corrections the working group asked for in 2022, which
+have been reported to the Data Centre, and when will they reach the archive?
 
 ## B7. Haul positions: missing, or copied {#haul-positions}
 
@@ -1369,35 +1525,36 @@ in before the correction dates, and can the records be resubmitted in grams?
 absent, and where both exist they are sometimes identical:
 
 ```{r}
-positions <- dr_con("HH") |>
+position_check <- dr_check_positions(dr_con("HH"))
+
+coarse <- dr_con("HH") |>
   group_by(Country) |>
   summarise(hauls = n(),
-            no_end_position = sum(as.integer(is.na(HaulLatitude) | is.na(HaulLongitude))),
-            end_equals_shoot = sum(as.integer(ShootLatitude == HaulLatitude &
-                                              ShootLongitude == HaulLongitude), na.rm = TRUE),
             coarse = sum(as.integer(ShootLatitude == round(ShootLatitude, 1)), na.rm = TRUE),
             .groups = "drop") |>
+  collect()
+
+positions <- position_check |>
+  dr_summarise_checks(Country) |>
+  select(Country, check, share) |>
+  tidyr::pivot_wider(names_from = check, values_from = share) |>
+  inner_join(coarse, by = "Country") |>
   filter(hauls > 250) |>
-  collect() |>
-  mutate(no_end_pct    = round(100 * no_end_position / hauls, 1),
-         identical_pct = round(100 * end_equals_shoot / (hauls - no_end_position), 1),
-         coarse_pct    = round(100 * coarse / hauls, 1)) |>
-  select(Country, hauls, no_end_pct, identical_pct, coarse_pct) |>
+  transmute(Country, hauls,
+            no_end_pct    = round(100 * POS_END_MISSING, 1),
+            identical_pct = round(100 * POS_END_COPIED, 1),
+            coarse_pct    = round(100 * coarse / hauls, 1)) |>
   arrange(desc(identical_pct))
 positions
 
-position_totals <- dr_con("HH") |>
-  summarise(hauls = n(),
-            no_end = sum(as.integer(is.na(HaulLatitude) | is.na(HaulLongitude))),
-            copied = sum(as.integer(ShootLatitude == HaulLatitude &
-                                    ShootLongitude == HaulLongitude), na.rm = TRUE)) |>
-  collect()
+position_totals <- dr_summarise_checks(position_check)
+no_end <- filter(position_totals, check == "POS_END_MISSING")
+copied <- filter(position_totals, check == "POS_END_COPIED")
 ```
 
-`r N(position_totals$no_end)` of `r N(position_totals$hauls)` hauls
-(`r P(100 * position_totals$no_end / position_totals$hauls)`) have no end
-position, and `r N(position_totals$copied)` have one identical to the shoot
-position.
+`r N(no_end$n_failed)` of `r N(no_end$n_tested)` hauls
+(`r P(100 * no_end$share)`) have no end position, and `r N(copied$n_failed)`
+have one identical to the shoot position.
 
 An identical pair is not rounding: the `coarse_pct` column shows how many
 positions are recorded to one decimal, and the countries with most identical
@@ -1408,8 +1565,13 @@ copied from one slot to the other.
 on it: a missing end position needs a fallback, and a copied one returns a
 plausible zero-distance tow instead of an honest gap.
 
-**What `{obus}` does.** Nothing yet; `{obus}` computes no distance. Treat an
+**What `{obus}` does.** `{obus}` computes no distance. `dr_check_positions()`
+reports both cases, as `POS_END_MISSING` and `POS_END_COPIED`; treat an
 identical pair as a missing end position.
+
+**As a routine check.** Per survey, country and year, the share of hauls with no end position
+and with an end position identical to the shoot position. A share near all for
+one country-year is a practice, not chance.
 
 **For the submitting institutes.** Were the end positions recorded? If so, can
 they be resubmitted; if not, can the field be left empty rather than copied?
@@ -1462,6 +1624,10 @@ geometry and speed for swept area — and only for a few hundred hauls at most.
 **What `{obus}` does.** Nothing; these are not flagged. Whether they should be,
 as a family alongside the HL codes, is open.
 
+**As a routine check.** Every numeric field against the range declared for it, with a value
+repeated exactly at or past the limit (0, 999, 99.9) reported as a probable
+placeholder rather than an outlier.
+
 **For the submitting institutes and ICES.** Should these be `-9`? And should
 upload validation enforce the declared ranges it publishes?
 
@@ -1497,6 +1663,10 @@ ca_issues
 and 99 ages; anything joining age data to hauls, through the records that name
 none.
 
+**As a routine check.** Referential integrity between the tables: every age record names a
+haul in HH. And the declared range for age and weight, with a test on the upper
+tail, where a value far beyond the next highest is a sentinel, not a fish.
+
 **For the submitting institutes.** Can the haul of each unlinked record be
 supplied, and the negative and 99 ages be resubmitted as missing?
 
@@ -1530,20 +1700,29 @@ gurnard <- dr_con("HL_summary") |>
             .groups = "drop") |>
   collect()
 
+# na.rm: a year whose gurnards were counted but not measured has no n_haul,
+# and without it that country's total is NA and the filter drops it. `total`
+# is summed last, so the per-year comparison still sees each year's total.
 gurnard |>
   group_by(Country) |>
-  summarise(total = sum(total), pct_unresolved = round(100 * sum(unresolved) / sum(total), 1),
-            years_mostly_unresolved = sum(unresolved > total / 2), .groups = "drop") |>
+  summarise(pct_unresolved = round(100 * sum(unresolved, na.rm = TRUE) /
+                                     sum(total, na.rm = TRUE), 1),
+            years_mostly_unresolved = sum(unresolved > total / 2, na.rm = TRUE),
+            total = sum(total, na.rm = TRUE), .groups = "drop") |>
   filter(total > 1000) |>
   arrange(desc(pct_unresolved))
 ```
 
 One country stands out, in a block of years with a clean beginning and end;
-its neighbours fishing the same grounds resolve their gurnards to species
-throughout.
+its neighbours fishing the same grounds resolve nearly all of theirs to
+species.
 
 **Does it move a product?** Any per-species gurnard series over those years
 loses that country's catch.
+
+**As a routine check.** Per survey, country and year, the share of a species group recorded
+above species level, set beside the countries fishing the same grounds; and a
+list of taxa the gear could not plausibly catch in the numbers recorded.
 
 **For the submitting institutes.** Can the smew and sandpiper records be
 checked against the sampling sheets? And is there any finer identification
@@ -1741,7 +1920,7 @@ exchange version to fetch. (`DateofCalculation` is a per-product timestamp,
 not a per-haul fact, which is why it cannot rank two products by freshness;
 `{opus}` records that among its issues.)
 
-**Three properties of the product itself:**
+**Four properties of the product itself:**
 
 ```{r}
 short_key_collisions <- dr_con("HH") |>
@@ -1752,6 +1931,27 @@ short_key_collisions <- dr_con("HH") |>
   count(Survey, name = "ambiguous_keys", sort = TRUE) |>
   collect()
 short_key_collisions
+
+hh_short_keys <- dr_con("HH") |>
+  mutate(short_key = paste(Survey, Year, Quarter, Platform, Gear, HaulNumber, sep = ":")) |>
+  distinct(short_key)
+cpuel_no_record <- cpuel |>
+  mutate(short_key = paste(Survey, Year, Quarter, Platform, Gear, HaulNumber, sep = ":")) |>
+  anti_join(hh_short_keys, by = "short_key") |>
+  distinct(Survey, Year, Quarter, short_key) |>
+  count(Survey, Year, Quarter, name = "hauls") |>
+  collect() |>
+  arrange(Survey, Year, Quarter)
+cpuel_no_record
+latest_year <- dr_con("HH") |> summarise(y = max(Year, na.rm = TRUE)) |> pull(y)
+beyond <- cpuel_no_record |> filter(Year > latest_year)
+beyond_txt <- if (nrow(beyond) == 0) {
+  "none of them from a survey year later than the archive's"
+} else {
+  paste0(N(sum(beyond$hauls)), " of them from ",
+         paste(unique(paste(beyond$Survey, beyond$Year)), collapse = " and "),
+         ", a survey year later than any haul in the archive")
+}
 
 cpuel_validity <- cpuel |>
   filter(CPUE_number_per_hour > 0) |>
@@ -1777,6 +1977,10 @@ sexed <- cpuel_sex |> filter(rows_with_a_sex > 0)
   one valid haul. CPUEL's own values are computed on the full identifier, but
   joining a CPUEL row back to HH for position or gear can land on the wrong
   haul.
+- **It carries hauls the exchange data do not have**:
+  `r N(sum(cpuel_no_record$hauls))` hauls that match no haul in HH on CPUEL's
+  own six fields, `r beyond_txt`. Nothing in the exchange data stands behind
+  them.
 - **It keeps `r sum(cpuel_validity$n[cpuel_validity$HaulValidity == "I"])`
   hauls HH marks invalid (`I`)**, among `r N(sum(cpuel_validity$n))` with a
   catch.
@@ -1802,13 +2006,17 @@ c(cpuel_rows = nrow(ices_cpuel), cpuel_sexed = sum(!is.na(ices_cpuel$Sex)),
 **Does it move a product?** A CPUEL-based cod series for BITS is a
 gear-standardised series, whether or not the user meant it to be one; a
 CPUEL-based hake length distribution in those surveys is not the one
-submitted, though its totals are; and an
-analysis by sex cannot be built on CPUEL outside those few years.
+submitted, though its totals are; an
+analysis by sex cannot be built on CPUEL outside those few years; and a sum
+over CPUEL counts hauls with no record behind them, which, in a survey year
+beyond the archive, makes an index point from such hauls alone.
 
 **For ICES.** What did the hake recalculation of December 2018 change in the
 length distributions, and is it the current one? Could CPUEL mark a gear-converted
-value as converted? And should it carry the eight-field haul key, drop invalid
-hauls, and either fill its sex column or drop it?
+value as converted? Where do its hauls without an exchange record come from,
+and should it be computed only from hauls the exchange data hold? And should it
+carry the eight-field haul key, drop invalid hauls, and either fill its sex
+column or drop it?
 
 ## C2. The FlexFile's calculated gear spreads {#flexfile}
 
@@ -1849,10 +2057,12 @@ half the value of the same rules evaluated in natural log.
 rule table write the base explicitly, and the pipeline refuse a negative
 spread?
 
-# D. What is not an error
+# D. What is not an error {#what-is-not-an-error}
 
 These shape every analysis but are the format working as documented. They are
-listed so that a submitter can see what `{obus}` does *not* flag.
+listed so that a submitter can see what `{obus}` does *not* flag, and so that a
+routine check does not report them: a report that lists the documented
+conventions buries the errors among them.
 
 - **`DataType` `C` reports a rate per hour**, already raised, with the
   sub-sampling factor set to 1; `{obus}` converts it back to a per-haul count
@@ -1883,6 +2093,42 @@ dr_con("HL_summary") |>
   summarise(taxa = n_distinct(Valid_Aphia), .groups = "drop") |>
   tidyr::pivot_wider(names_from = group, values_from = taxa, values_fill = 0)
 ```
+
+- **A survey can change its trawl part-way through a series.** NS-IBTS is
+  replacing the GOV with a Jackson trawl, submitted as `JTDS` (the
+  scaled-down version, which IBTSWG keeps as the reference design) and `JTFS`
+  (the full-size one) [@ices2026ibtswg; @ices2026wgnsnetsea]. The new trawl
+  comes in country by country, fished in the same survey years as the GOV:
+
+```{r}
+nsibts_gear <- dr_con("HH") |>
+  filter(Survey == "NS-IBTS", Year >= 2022) |>
+  count(Year, Quarter, Gear) |>
+  collect() |>
+  tidyr::pivot_wider(names_from = Gear, values_from = n, values_fill = 0) |>
+  arrange(Year, Quarter)
+nsibts_gear
+jackson <- dr_con("HH") |>
+  filter(Survey == "NS-IBTS", Gear %in% c("JTDS", "JTFS")) |>
+  summarise(first = min(Year, na.rm = TRUE), countries = n_distinct(Country)) |>
+  collect()
+last_quarter <- nsibts_gear |> slice_tail(n = 1)
+last_quarter$share <- 100 *
+  sum(unlist(select(last_quarter, any_of(c("JTDS", "JTFS"))))) /
+  sum(unlist(select(last_quarter, -Year, -Quarter)))
+```
+
+  The Jackson trawl first appears in `r jackson$first`, and has since been
+  fished by `r jackson$countries` countries; in `r last_quarter$Year` quarter
+  `r last_quarter$Quarter` it fished `r P(last_quarter$share)` of hauls. The
+  records are right, and `Gear` says which trawl fished each haul. What they
+  cannot say is how a Jackson-trawl catch compares with a GOV catch, and no
+  conversion factor from paired hauls is planned: IBTSWG intends to calibrate
+  the change inside the index models themselves, as the new trawl's share of
+  hauls grows [@ices2026ibtswg]. So an NS-IBTS series that crosses the
+  change mixes two trawls in a share that rises year on year, and a change in
+  catch rate can be the gear; grouping by `Gear` shows whether it is.
+  `{obus}` keeps `Gear` on every haul and flags nothing.
 
 - **`Quarter` is the survey's label, not the calendar quarter** of the haul,
   where a survey group has agreed so:
@@ -1927,7 +2173,7 @@ register.
 | `DataType` `C` weight standardisation | `PLAN-qc-checks.md` §8 |
 | Whether excluding `SpeciesSex` from the weight key loses anything ([A3](#weight-across-sex-rows)) | `PLAN-qc-checks.md` §8 |
 | Whether the length series duplicated under two `LengthType` codes ([A9](#duplicated-length-series)) intersect the records whose weight is still summed twice — predicted empty | not computed |
-| A unit check on catch weights, which would have caught [B6](#bits-weight-unit): mean weight per fish, `w_haul / n_haul`, is biologically bounded within about an order of magnitude per species | `PLAN-qc-checks.md` §8 |
+| The unit check of [B6](#bits-weight-unit) per species rather than per country-year, which a median over species hides; and whether it should become an `hl_flag` code | not computed |
 
 # F. Kept in `{opus}`
 
@@ -1936,6 +2182,61 @@ say — the vocabularies, the field list and its renames, field types, the two
 meanings of `-9`, and the download endpoints — belong to `{opus}`, which stages
 the archive, and are written up in its
 [issues article](https://github.com/einarhjorleifsson/opus/blob/main/articles/issues.qmd).
+
+# From this register to a routine check {#routine-checks}
+
+Every record above passed screening when it was uploaded. ICES's screening
+utility, DATSU, runs logical, value and vocabulary checks on each file; a
+critical error blocks the upload, and a warning is accepted or not at the
+submitter's discretion [@ices2014datrasfaqs]. Its length–weight outlier graphs
+cover individual fish in CA, not the catch weights in HL. So what reaches the
+archive is valid value by value, and the entries above are what that leaves:
+records that are wrong in combination, or wrong beside their neighbours.
+
+A routine report on survey data, such as the data report IMBUS task 4.1 is to
+produce, adds to the screening mainly where it compares. Repeating DATSU's
+checks finds only what submitters accepted as warnings, such as the
+out-of-range values of [B8](#hh-ranges); the comparisons below, each one an
+entry above, are what screening cannot run. They are grouped by what they compare, because that is
+what a template implements, and any survey, quarter or country is then a filter
+on the same code.
+
+| Compares | The check | Entries | Already computed |
+|---|---|---|---|
+| a value with its declaration | range; a placeholder repeated at the limit; a sentinel in the upper tail | [A10](#haulduration), [B8](#hh-ranges), [B9](#ca-values) | `REC_DUR_NONPOS` |
+| a field with the format's requirement | a mandatory field left empty | [A7](#subsamplingfactor-absent) | `CNT_SF_MISSING` |
+| two fields of one record | a dependency: `DataType` C needs a factor of 1; a factor is at least 1; a maturity code needs its scale | [B1](#factor-below-1), [B2](#c-with-a-factor-above-1), [A11](#maturity-scales) | `CNT_C_SUBFACTOR_CONFLICT` |
+| the counts of one record | `NumberAtLength` summed, `SubsampledNumber` and `TotalNumber`, through the factor | [B3](#zero-numberatlength), [A6](#two-routes-to-a-catch-total), [B5](#can-mar) | `hl_flag`'s `CNT_` codes |
+| rows sharing a key | uniqueness | [B4](#distribution-submitted-twice), [A9](#duplicated-length-series) | `CNT_LEN_DUP` |
+| rows of one haul and species | one total or weight repeated across sex, category or record type | [A2](#totalnumber-across-sex-rows)–[A5](#totalnumber-across-validity), [A8](#the-same-weight-written-on-two-category-codes) | `WGT_CAT_REPEAT_R` |
+| two tables | every age record names a haul | [B9](#ca-values) | — |
+| a weight with its own lengths | predicted against reported catch weight | [B6](#bits-weight-unit) | `dr_check_weights()` |
+| one country or year with the rest | positions; identifications | [B7](#haul-positions), [B10](#identifications) | `dr_check_positions()` |
+
+Four things the register has taught about how such a report should work:
+
+- **Report practices, not records.** Most entries are one convention applied
+  the same way to every record: one country's sex rows, one survey's unmeasured
+  fish, one `DataType` label, one weight unit. A table by survey, country and
+  year shows a practice as one row, which one answer settles; a list of records
+  buries it in thousands.
+- **Take the reference from outside the data being checked.** Within one survey
+  and quarter the wrong weight unit can be the majority, and a median taken
+  there sides with it. What a fish of a given length weighs does not take
+  sides. For positions and identifications the neighbours are the only
+  reference there is, and a check on them is only as good as the neighbours.
+- **Leave out what is not an error.** The conventions in
+  [D](#what-is-not-an-error) look like errors to a naive check. `hl_flag`'s
+  `kind` exists so that a report can show the `suspect` and `unexplained`
+  records and leave the documented ones out.
+- **Order by what moves a product, not by count.** A weight unit changes a
+  biomass series a hundredfold ([B6](#bits-weight-unit)); a length row that
+  reports no fish changes nothing anyone computes
+  ([B3](#zero-numberatlength)). Each entry says which.
+
+The summaries such a report also carries (catch rates, length distributions,
+maps) are what `{obus}`'s verbs produce; the checks decide, survey by survey,
+country by country and year by year, whether those summaries can be trusted.
 
 # The register at a glance {#at-a-glance}
 
@@ -1957,12 +2258,12 @@ the archive, and are written up in its
 | B3 | Zero `NumberAtLength` | institutes | `r zero_nal$rows` rows | open |
 | B4 | Distribution submitted twice | institutes | flagged `CNT_LEN_DUP` | open |
 | B5 | Can-Mar unmeasured fish | institute | `r N(canmar_gaps$groups)` groups | open |
-| B6 | BITS weights too low | institutes | DE 1991–2002, DK 1991–1994 | open |
-| B7 | Haul positions | institutes | `r N(position_totals$no_end)` hauls with no end position, `r N(position_totals$copied)` copied | open |
+| B6 | Catch weights too low | institutes, ICES | `r n_distinct(unit_runs$Survey)` surveys, `r n_distinct(paste(unit_runs$Survey, unit_runs$Country))` survey-countries | open |
+| B7 | Haul positions | institutes | `r N(no_end$n_failed)` hauls with no end position, `r N(copied$n_failed)` copied | open |
 | B8 | HH placeholders and ranges | institutes, ICES | `r nrow(breaches)` fields | open |
 | B9 | Age data | institutes | `r N(ca_issues$naming_no_haul)` records naming no haul | open |
 | B10 | Identifications | institutes | a handful of records; one country's gurnards | open |
-| C1 | CPUEL | ICES | BITS cod gear-converted unmarked; SWC-IBTS distributions differ; `r N(sum(short_key_collisions$ambiguous_keys))` ambiguous haul keys | open |
+| C1 | CPUEL | ICES | BITS cod gear-converted unmarked; SWC-IBTS distributions differ; `r N(sum(short_key_collisions$ambiguous_keys))` ambiguous haul keys; `r N(sum(cpuel_no_record$hauls))` hauls with no exchange record | open |
 | C2 | FlexFile spreads | ICES | negative spreads; rules evaluated in the wrong base | open |
 
 ## Answers received
