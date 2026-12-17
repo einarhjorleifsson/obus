@@ -8,6 +8,7 @@
 #   dr_check_ranges()        record x field: a value against its declared range
 #   dr_check_links()         record: every length and age record names a haul
 #   dr_check_keys()          length class: written once, under one LengthType
+#   dr_check_dependencies()  haul, category or record: one field against another
 #
 # The conventions are those of dr_check.R: one row per tested unit, every code
 # documented in inst/check_code.csv, dplyr verbs only, lazy in and lazy out.
@@ -304,4 +305,98 @@ dr_check_keys <- function(data) {
     dplyr::mutate(check = "KEY_HL_LENGTHTYPE", observed = as.numeric(.other), threshold = 0,
                   pass = observed <= threshold)
   dplyr::union_all(.dr_check_select(dup, key), .dr_check_select(lengthtype, key))
+}
+
+#' Check dependencies between the fields of a record
+#'
+#' Rules that tie one field to another within a record, a different rule for
+#' each table:
+#'
+#' * HH, `DEP_WING_DOOR`: the wing spread is no wider than the door spread.
+#'   The wings are inside the doors, so a wider wing spread is wrong, and so is
+#'   swept area computed from either. One row per haul; `observed` is wing over
+#'   door spread, `threshold` 1, and `pass` is `NA` unless both spreads are
+#'   positive (a spread of 0 is a placeholder, which [dr_check_ranges()]
+#'   reports).
+#' * HL, `DEP_FACTOR_BELOW_1`: the `SubsamplingFactor` is at least 1. The
+#'   factor raises a measured sub-sample to the whole catch, so below 1 it says
+#'   the catch was smaller than the sample drawn from it, and the published
+#'   catch comes out smaller than the number of fish measured. One row per
+#'   haul, species and category; `observed` is the smallest factor, `threshold`
+#'   1, and `pass` is `NA` where no factor was submitted (entry B1 of the
+#'   data-issues register, an appendix of the book that accompanies obus).
+#' * CA, `DEP_MATURITY_NO_SCALE`: an `IndividualMaturity` code has its
+#'   `MaturityScale`. Without it, which scale a code belongs to can only be
+#'   inferred from the code's shape. One row per record; `observed` and
+#'   `threshold` are `NA`, and `pass` is `NA` where no maturity was recorded
+#'   (entry A11).
+#'
+#' @details
+#' Whether a maturity code belongs to the scale it names is not tested: that
+#' needs ICES's code list for each scale (the vocabulary `MaturityStage`),
+#' which opus does not carry. The wing and door spread rule is
+#' `{DATRASextra}`'s `check_outliers()`'s.
+#'
+#' @param data Records of one table, lazy or in memory: usually `dr_con("HH")`,
+#'   `dr_con("HL")` or `dr_con("CA")`, optionally filtered. Which table it is is
+#'   read from its columns. Needs `.id`, `Survey`, `Year`, `Quarter`, `Country`,
+#'   `Valid_Aphia` (HL and CA), and the fields its rule reads.
+#'
+#' @return A table, lazy if `data` is, with `check`, `.id`, `Valid_Aphia` (HL
+#'   and CA), `SpeciesCategory` (HL), `Survey`, `Year`, `Quarter`, `Country`,
+#'   `observed`, `threshold` and `pass`.
+#' @seealso [dr_check_ranges()], [dr_summarise_checks()].
+#' @export
+#'
+#' @examples
+#' \dontrun{
+#' dr_con("HL") |>
+#'   dr_check_dependencies() |>
+#'   dr_summarise_checks(Survey, Country) |>
+#'   dplyr::filter(n_failed > 0)
+#' }
+dr_check_dependencies <- function(data) {
+  type <- .dr_record_type(data, c("HH", "HL", "CA"), "dr_check_dependencies")
+  fields <- switch(type,
+                   HH = c("WingSpread", "DoorSpread"),
+                   HL = c("Valid_Aphia", "SpeciesCategory", "SubsamplingFactor"),
+                   CA = c("Valid_Aphia", "IndividualMaturity", "MaturityScale"))
+  .dr_require_cols(data, c(.dr_haul_cols, fields), "dr_check_dependencies")
+  .dr_check_return(.dr_check_dependencies(data, type), data)
+}
+
+.dr_check_dependencies <- function(data, type) {
+  if (type == "HH") {
+    .dr_check_known("DEP_WING_DOOR")
+    out <- data |>
+      dplyr::select(dplyr::all_of(.dr_haul_cols), "WingSpread", "DoorSpread") |>
+      dplyr::mutate(check = "DEP_WING_DOOR",
+                    observed = dplyr::if_else(WingSpread > 0 & DoorSpread > 0,
+                                              WingSpread / DoorSpread, NA_real_),
+                    threshold = 1,
+                    pass = observed <= threshold)
+    return(.dr_check_select(out, ".id"))
+  }
+  if (type == "HL") {
+    .dr_check_known("DEP_FACTOR_BELOW_1")
+    key <- c(".id", "Valid_Aphia", "SpeciesCategory")
+    units <- dplyr::distinct(data, dplyr::across(dplyr::all_of(c(key, .dr_haul_cols[-1]))))
+    # the smallest factor where there is one; a category with none is not tested
+    smallest <- data |>
+      dplyr::filter(!is.na(SubsamplingFactor)) |>
+      dplyr::group_by(dplyr::across(dplyr::all_of(key))) |>
+      dplyr::summarise(.sf = min(SubsamplingFactor, na.rm = TRUE), .groups = "drop")
+    out <- units |>
+      dplyr::left_join(smallest, by = key, na_matches = "na") |>
+      dplyr::mutate(check = "DEP_FACTOR_BELOW_1", observed = as.numeric(.sf), threshold = 1,
+                    pass = observed >= threshold)
+    return(.dr_check_select(out, key))
+  }
+  .dr_check_known("DEP_MATURITY_NO_SCALE")
+  out <- data |>
+    dplyr::select(dplyr::all_of(.dr_haul_cols), "Valid_Aphia", "IndividualMaturity",
+                  "MaturityScale") |>
+    dplyr::mutate(check = "DEP_MATURITY_NO_SCALE", observed = NA_real_, threshold = NA_real_,
+                  pass = dplyr::if_else(is.na(IndividualMaturity), NA, !is.na(MaturityScale)))
+  .dr_check_select(out, c(".id", "Valid_Aphia"))
 }

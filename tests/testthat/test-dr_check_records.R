@@ -182,12 +182,70 @@ test_that("dr_check_keys() takes HL only", {
                "missing required columns: LengthType")
 })
 
+# dependencies ----------------------------------------------------------------------
+
+rd_hh <- function() {
+  data.frame(.id = paste0("h", 1:4), Survey = "S", Year = 2000L, Quarter = 1L, Country = "XX",
+             HaulDuration = 30,
+             # narrower; wider; a door spread of 0; none
+             WingSpread = c(20, 30, 20, NA), DoorSpread = c(80, 25, 0, 80))
+}
+
+# category 1: one factor below 1; category 2: no factor; species 2: factor 1 and 4
+rd_hl <- function() {
+  data.frame(.id = "h1", Valid_Aphia = c(1L, 1L, 1L, 2L, 2L), SpeciesCategory = c(1L, 1L, 2L, 1L, 1L),
+             SubsamplingFactor = c(0.6, 1, NA, 1, 4), Survey = "S", Year = 2000L,
+             Quarter = 1L, Country = "XX")
+}
+
+rd_ca <- function() {
+  data.frame(.id = "h1", Valid_Aphia = 1L, Survey = "S", Year = 2000L, Quarter = 1L,
+             Country = "XX", Age = 3, IndividualMaturity = c("61", "2", NA),
+             MaturityScale = c("M6", NA, NA), stringsAsFactors = FALSE)
+}
+
+test_that("dr_check_dependencies() applies each table's rule", {
+  hh <- rc_order(.dr_check_dependencies(rd_hh(), "HH"))
+  expect_equal(unique(hh$check), "DEP_WING_DOOR")
+  expect_equal(hh$observed, c(0.25, 1.2, NA, NA))
+  expect_equal(hh$pass, c(TRUE, FALSE, NA, NA))
+
+  hl <- rc_order(.dr_check_dependencies(rd_hl(), "HL"))
+  expect_named(hl, c("check", ".id", "Valid_Aphia", "SpeciesCategory", "Survey", "Year",
+                     "Quarter", "Country", "observed", "threshold", "pass"))
+  expect_equal(hl$observed, c(0.6, NA, 1))
+  expect_equal(hl$pass, c(FALSE, NA, TRUE))
+
+  ca <- .dr_check_dependencies(rd_ca(), "CA")
+  expect_equal(ca$pass, c(TRUE, FALSE, NA))
+  expect_equal(unique(ca$check), "DEP_MATURITY_NO_SCALE")
+})
+
+test_that("dr_check_dependencies() gives the same result lazy and in memory", {
+  con <- rc_duck()
+  for (x in list(list(rd_hh(), "HH"), list(rd_hl(), "HL"), list(rd_ca(), "CA"))) {
+    lazy <- .dr_check_dependencies(dplyr::copy_to(con, x[[1]], paste0("t", x[[2]])), x[[2]])
+    expect_s3_class(lazy, "tbl_lazy")
+    expect_equal(rc_order(lazy), rc_order(.dr_check_dependencies(x[[1]], x[[2]])), info = x[[2]])
+  }
+})
+
+test_that("dr_check_dependencies() names what its rule needs", {
+  expect_error(dr_check_dependencies(rd_hh()[, names(rd_hh()) != "DoorSpread"]),
+               "missing required columns: DoorSpread")
+  expect_error(dr_check_dependencies(rd_ca()[, names(rd_ca()) != "MaturityScale"]),
+               "missing required columns: MaturityScale")
+})
+
 # the code table --------------------------------------------------------------------
 
 test_that("every code the record checks emit is documented", {
   emitted <- unique(c(.dr_check_ranges(rr_hh(), ".id", rr_ranges())$check,
                       .dr_check_links(rl_ca(), rl_hh(), "LNK_CA_NO_HAUL")$check,
                       .dr_check_links(rl_ca(), rl_hh(), "LNK_HL_NO_HAUL")$check,
-                      .dr_check_keys(rk_hl())$check))
+                      .dr_check_keys(rk_hl())$check,
+                      .dr_check_dependencies(rd_hh(), "HH")$check,
+                      .dr_check_dependencies(rd_hl(), "HL")$check,
+                      .dr_check_dependencies(rd_ca(), "CA")$check))
   expect_true(all(emitted %in% .dr_check_codes()$code))
 })
