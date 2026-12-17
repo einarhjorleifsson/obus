@@ -34,7 +34,8 @@ positions in nautical miles, \code{pass} is \code{FALSE} where it is zero, and b
 are \code{NA} where there is no end position to compare.
 }
 
-The codes are described in the data-issues register, entry B7.
+The codes are described in entry B7 of the data-issues register, an
+appendix of the book that accompanies obus (datrasdoodle2).
 }
 \examples{
 \dontrun{

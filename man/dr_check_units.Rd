@@ -58,7 +58,8 @@ of ten other than 1, with at least \code{share} of the submission's hauls within
 
 The two length codes fail beyond \code{ratio} either way. Read together:
 \itemize{
-\item both length codes fail: a length unit (data-issues register, entry B11),
+\item both length codes fail: a length unit (entry B11 of the data-issues
+register, an appendix of the book that accompanies obus),
 the lengths and the weights agreeing that the lengths are off by the
 same factor;
 \item \code{WGT_UNIT} fails: a weight unit (entry B6). Through the power 1/b a

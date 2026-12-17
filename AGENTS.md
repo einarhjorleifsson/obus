@@ -603,11 +603,13 @@ reference index in `_pkgdown.yml`; this is the map, not a second copy of it.
   testable on synthetic tables.
 - `dr_length_weight.R`, `dr_resolve.R` — length-weight, and the shared cascade
   primitive (eager and lazy).
-- `dr_check.R` — the checks behind the book's data-issues register, and their summary.
-  Their codes, kinds and what they affect are in `inst/check_code.csv`, which
-  takes `hl_flag_code.csv`'s columns and adds `family`, `unit` and `entry` (the
-  article's anchor); a check that emits a code the table does not document is
-  an error. The plan for the rest is `PLAN-check-functions.md`.
+- `dr_check.R` — the checks behind the data-issues register (the book's
+  appendix `../datrasdoodle2/data-issues.qmd`), and their summary. Their codes,
+  kinds and what they affect are in `inst/check_code.csv`, which takes
+  `hl_flag_code.csv`'s columns and adds `family`, `unit` and `entry` (the
+  register's entry, as `data-issues.qmd#<anchor>`); a check that emits a code
+  the table does not document is an error. The plan for the rest is
+  `PLAN-check-functions.md`.
 - `dr_get_datras.R` — the adapter to {DATRAS}; a pure reshape split from the
   fetch so it is testable offline.
 - `deprecated.R` — the old names, which warn and delegate to internal copies.

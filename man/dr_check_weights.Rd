@@ -31,7 +31,8 @@ error that is the majority in a survey and quarter.
 hundredfold too low shows as 100. \code{pass} is \code{FALSE} where it is more than
 \code{ratio} either way. Summarised by survey, country, quarter and year with
 \code{\link[=dr_summarise_checks]{dr_summarise_checks()}}, a median near 10, 100 or 1000 names a unit error
-(data-issues register, entry B6).
+(entry B6 of the data-issues register, an appendix of the book that
+accompanies obus).
 
 The comparison is the one \code{\link[=dr_compare_length_weight]{dr_compare_length_weight()}} makes, on length-class
 midpoints: a haul and species is tested only where both weights are positive,

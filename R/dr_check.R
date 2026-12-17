@@ -1,9 +1,10 @@
 # Checks ---------------------------------------------------------------------------
 #
-# The routine checks behind the data-issues register (an appendix of the book), as verbs. Each returns one
-# row per tested unit, not per failure, so that a summary has its denominator:
-# the article's first lesson for a routine report is to report practices (a
-# share by country and year), not records.
+# The routine checks behind the data-issues register, as verbs. The register
+# is an appendix of the book (datrasdoodle2, `data-issues.qmd`). Each check
+# returns one row per tested unit, not per failure, so that a summary has its
+# denominator: the register's first lesson for a routine report is to report
+# practices (a share by country and year), not records.
 #
 #   dr_check_positions()   haul: end position missing, or copied from the shoot
 #   dr_check_weights()     haul x species: reported catch weight against lengths
@@ -16,8 +17,8 @@
 #
 # The codes, their kind and what they affect are in inst/check_code.csv, which
 # takes hl_flag_code.csv's columns and adds `family`, `unit` and `entry` (the
-# register's anchor). A check that emits a code the table does not document is
-# an error.
+# entry in the book's register, as `data-issues.qmd#<anchor>`). A check that
+# emits a code the table does not document is an error.
 
 .dr_check_codes <- function() {
   path <- system.file("check_code.csv", package = "obus", mustWork = TRUE)
@@ -66,7 +67,8 @@
 #'   positions in nautical miles, `pass` is `FALSE` where it is zero, and both
 #'   are `NA` where there is no end position to compare.
 #'
-#' The codes are described in the data-issues register, entry B7.
+#' The codes are described in entry B7 of the data-issues register, an
+#' appendix of the book that accompanies obus (datrasdoodle2).
 #'
 #' @param data Hauls, lazy or in memory: usually `dr_con("HH")`, optionally
 #'   filtered. Needs `.id`, `Survey`, `Year`, `Quarter`, `Country` and the four
@@ -130,7 +132,8 @@ dr_check_positions <- function(data) {
 #' hundredfold too low shows as 100. `pass` is `FALSE` where it is more than
 #' `ratio` either way. Summarised by survey, country, quarter and year with
 #' [dr_summarise_checks()], a median near 10, 100 or 1000 names a unit error
-#' (data-issues register, entry B6).
+#' (entry B6 of the data-issues register, an appendix of the book that
+#' accompanies obus).
 #'
 #' The comparison is the one [dr_compare_length_weight()] makes, on length-class
 #' midpoints: a haul and species is tested only where both weights are positive,
@@ -212,7 +215,8 @@ dr_check_weights <- function(data, ratio = 3) {
 #'
 #' The two length codes fail beyond `ratio` either way. Read together:
 #'
-#' * both length codes fail: a length unit (data-issues register, entry B11),
+#' * both length codes fail: a length unit (entry B11 of the data-issues
+#'   register, an appendix of the book that accompanies obus),
 #'   the lengths and the weights agreeing that the lengths are off by the
 #'   same factor;
 #' * `WGT_UNIT` fails: a weight unit (entry B6). Through the power 1/b a

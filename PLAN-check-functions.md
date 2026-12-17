@@ -138,9 +138,10 @@ count of flags (`PLAN-qc-checks.md` §6).
 
 **4. One code table, shared with `hl_flag`.** `inst/check_code.csv` takes
 `hl_flag_code.csv`'s columns (`code`, `kind`, `affects`, `label`, `meaning`,
-`evidence`) and adds `family`, `unit` and `entry` (the register's anchor, where
-there is one). `era_from` and `era_to` join it with the first check that has an
-era, not before: a column nothing honours is a trap. `hl_flag`'s codes keep their names. The build
+`evidence`) and adds `family`, `unit` and `entry` (the register's entry, as
+`data-issues.qmd#<anchor>`, where there is one). `era_from` and `era_to` join
+it with the first check that has an era, not before: a column nothing honours
+is a trap. `hl_flag`'s codes keep their names. The build
 invariants carry over and also apply at run time: a check that emits a code the
 table does not document is an error.
 
