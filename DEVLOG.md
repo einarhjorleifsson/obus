@@ -3298,3 +3298,50 @@ Tests: `n_unknown` in both summaries; a haul that caught the species but has no
 lengths leaves the length mean; a species caught only in hauls that gave no
 number has no catch per hour, with either interval, eager and lazy. Full suite
 and `R CMD check` clean (the worktree's `.git` NOTE aside).
+
+## 2026-12-17 -- H-W0, H-W1 and H-W4 tested, out of `PLAN-qc-checks.md` §8
+
+Three of §8's labelled hypotheses about the weight path have been tested, so
+they leave the plan, which keeps hypotheses awaiting a test. Measured on
+tables-v2026.12 and raw-v2026.12.
+
+**H-W0 — `SubsamplingFactor = SpeciesCategoryWeight / SubsampleWeight`.**
+True in the field description's example file, stated in words nowhere. Over
+every HL category row with all three fields positive (674,658 distinct rows),
+the raised sub-sample weight, `SubsampleWeight × SubsamplingFactor`, within 25%
+of `SpeciesCategoryWeight`:
+- outside `DataType` C from 1990: 99.7% of 656,996 rows. Most of the failures
+  are 10 to 80 times off, spread smoothly rather than gathered at a power of
+  ten;
+- outside C before 1990: 0 of 808 rows, all Can-Mar;
+- under C: 1.4% of 16,854 rows. Here the category weight is a rate per hour,
+  and raised back to the haul (`× HaulDuration / 60`) it fits 75.7%: BITS PL
+  76.2% of 12,939 (2001–2026) and NS-IBTS SE 78.5% of 3,609 (2003–2005). BITS
+  LT puts both weights per hour (the identity holds on 98.9% of 186), and BITS
+  DK on all 12.
+
+So the identity holds wherever the two weights are on one footing, and under C
+it says which footing each weight is on. It is the weight path's first
+arithmetic cross-check; no check is built on it yet.
+
+**H-W1 — `DataType` C weights standardised asymmetrically**, so that
+`w_haul / n_haul` would be wrong by `60 / HaulDuration`. **Refuted.**
+- In the code, `dr_hl_summary()` raises a C category weight by
+  `HaulDuration / 60` exactly as it raises a C count.
+- In the data, a submission that put one of the two per hour and the other per
+  haul would make predicted over reported weight (`.dr_lw_compare()`,
+  CA-fitted relations, `HaulDuration` positive) move with `log10(HaulDuration)`
+  at a slope of ±1. Within species × survey × country × quarter the slope is
+  0.10 under C from 2004 (se 0.007, 195,272 haul-species) and −0.01 under R.
+- Over all years under C it is 1.30. That is the hundredfold catch weights
+  before 2004 (the 2026-12-16 entry), which coincide with the longer early
+  tows; the naive test §8 specified (grams per fish on duration, within species
+  only, slope −1.36) is confounded the same way.
+
+**H-W4 — unit errors in catch weights.** Realised and located: BITS Q1
+(2026-09-08), then NS-IBTS and SWC-IBTS (2026-12-16), and built as
+`dr_check_units()`'s `WGT_UNIT` (2026-12-17, defaults set on the archive in
+that entry). The code §8 proposed for it, `WGT_IMPLAUSIBLE` (catch weight per
+fish against a per-species reference), is superseded by `WGT_UNIT`, which
+compares a catch weight with what its own lengths predict, so the reference
+cannot side with an error that is the majority in a survey.

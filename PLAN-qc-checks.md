@@ -613,12 +613,14 @@ FAMILY weight
            Extent, bands, worked case and cost to obus: DEVLOG.md, 2026-09-18.
 ```
 
-**Related, and relevant to s8.** Testing that check's population showed
+**Related.** Testing that check's population showed
 `SubsamplingFactor = SpeciesCategoryWeight / SubsampleWeight` holding on every
-row where both weights are present. That is a biased sample — it was selected
-*by* the ratio — so it does not settle the general case, but it is enough to
-make the swap diagnosis credible. The unbiased test s8 specifies, over all HL
-rows with both weights populated, is still unrun.
+row where both weights are present. That sample was selected *by* the ratio,
+but the unbiased test, over all HL rows with both weights populated, agrees:
+the identity holds on nearly every row outside `DataType` C, and under C it
+holds once the category weight, a rate per hour, is raised back to the haul
+(`DEVLOG.md`, 2026-12-17). It is the weight chain's first arithmetic
+cross-check, and no check is built on it yet.
 
 ### 3.9 Geospatial `[obus]`, needs external layers
 
@@ -713,8 +715,11 @@ FAMILY bio
            A factor of exactly 1000 is the signature, so report the FACTOR
            and not just the outlier, or the unit error is not legible as one.
     note   H-W6 in section 8 carries the neighbouring observation already
-           ("g/fish against the species norm for those blocks"), and H-W4
-           the realised BITS case. This is their archive-wide form.
+           ("g/fish against the species norm for those blocks"). The realised
+           unit errors (BITS, NS-IBTS and SWC-IBTS before 2004) are checked by
+           dr_check_units()'s WGT_UNIT, which compares a catch weight with
+           its own lengths rather than with a series median; this check
+           remains for ICES's time-series form.
 
   CHECK  BIO_ALK_INCOHERENT                  kind: unexplained  severity: warning
     rule   age-at-length outside the survey's own age-length envelope
@@ -1027,11 +1032,12 @@ hypothesis is not work -- it is a specification for work.
 None is a finding. Each names the observation, the rival mechanisms where
 there are any, and the measurement that would separate them.
 
-**Where these land in section 3.** H-W4 is already written up as
-`BIO_MEAN_WEIGHT_SHIFT` in 3.11, which is the archive-wide form of the BITS
-observation below, and `WGT_IMPLAUSIBLE` is the code it would emit. H-W0,
-H-W1, H-W3 and H-W8 belong to 3.8, the weight chain. H-C1a/H-C1b and H-W7
-belong to 3.7, the count chain. H-W2 is a key-uniqueness question, 3.4.
+**Where these land in section 3.** H-W3 and H-W8 belong to 3.8, the weight
+chain. H-C1a/H-C1b and H-W7 belong to 3.7, the count chain. H-W2 is a
+key-uniqueness question, 3.4. H-W0, H-W1 and H-W4 have been tested and left
+this section; their results are in `DEVLOG.md` (2026-12-17). H-W4's unit
+errors are checked by `dr_check_units()`'s `WGT_UNIT`, which supersedes the
+`WGT_IMPLAUSIBLE` proposed for them.
 
 **Can-Mar's whole-fish disagreement** — 31,047 groups, 41.8% of the residual;
 median gap 13 fish, 98% with `TotalNo` higher, 88.2% carrying
@@ -1060,64 +1066,16 @@ mean weight per fish, `w_haul / n_haul`, stratified by species, which is
 biologically bounded within roughly an order of magnitude, so any mechanism
 scaling weight without scaling count leaves a self-normalising signature.
 
-- **H-W0 — `SubFactor = CatCatchWgt / SubWgt`.** True arithmetically in the
-  Example file (343666 / 8340 = 41.207, and 237 x 41.207 = 9766.059 exactly),
-  stated in words nowhere. *Test:* over all HL rows with `SubWgt`,
-  `CatCatchWgt` and `SubFactor` populated, compare the ratio with the reported
-  factor, stratified by survey x year x `DataType`. This one is still cited in
-  the article; the rest below are not.
-- **H-W1 — `DataType` C weight standardisation handled asymmetrically.** HL
-  row 22 makes `CatCatchWgt` for C a rate. If `w_haul` treats C weights as
-  per-haul while `n_haul` back-multiplies C counts by `HaulDuration/60`, then
-  `w_haul / n_haul` for C is wrong by `60 / HaulDuration` — roughly a third of
-  the archive. *Test:* for the 200 most abundant aphia codes plot median
-  g/fish by `DataType`, and within C regress `log(g/fish)` on
-  `log(HaulDuration)`. Slope near +1 confirms; near 0 refutes.
 - **H-W2 — dropping `SpeciesSex` from the weight key** halves genuinely
   separate per-sex weights that happen to be equal. *Test:* isolate groups with
   >=2 sexes in one `(.id, aphia, SpeciesCategory)` and identical non-zero
   weights; compare their g/fish with single-sex groups of the same species and
   year.
 - **H-W3 — `SubWgt` written into `CatCatchWgt` or vice versa.** Adjacent
-  fields, both integer grams, only one mandatory. *Test:* H-W0's ratio test
-  filtered to ratio ~ 1 and `SubFactor > 1.5`, tabulated by survey x year x
-  country.
-- **H-W4 — unit errors**, kilograms or 100-gram units in a grams field.
-  **A realised case is now located and dated (2026-09-08, found while writing
-  datrasdoodle2's plaice chapter).** In **BITS Q1**, catch weight per fish is
-  implausible by roughly two orders of magnitude for two country blocks,
-  across *every* species checked (cod, plaice, herring):
-
-  | country | affected years | median g/fish in block | first normal year |
-  |---|---|---:|---|
-  | DK | 1991-1994 | 0.4 - 8.2 | **1995** (201.0) |
-  | DE | 1991-2002 | 1.4 - 3.0 | **2003** (224.1) |
-
-  Sweden over the same years reads 155-337 g/fish, which rules out the
-  survey, the species and obus's arithmetic and leaves the submission. The
-  blocks end abruptly on a year, which is the signature of a corrected
-  submission format rather than drift. This matches the IBTSWG 2025
-  Table 3.8.1 pattern (`CatCatchWgt` "per 100g (/100)") already cited below.
-
-  **Consequences worth acting on:**
-  - `w_haul`/`w_hour` are unusable for BITS before 2003. Any biomass series
-    crossing that boundary is wrong by ~100x on most of its early hauls.
-  - **No `hl_flag` code fires on it.** The records are internally consistent;
-    what fails is a biological plausibility check, and there is no code of
-    that kind in the table. Candidate new code — `WGT_IMPLAUSIBLE`, kind
-    `suspect`, evidence `derived` — testing `SpeciesCategoryWeight /
-    TotalNumber` against a per-species archive-wide reference. That is the
-    generic H-W4 test the hypothesis already specifies, now with a known
-    positive to validate against.
-  - Worth checking whether the same two country blocks are affected in
-    the other surveys DE and DK submit to.
-
-  Partly answered: IBTSWG 2025 Table 3.8.1 records a realised case (CEFAS
-  NS-IBTS Q1 1978, `TotalNo` "122->244", `CatCatchWgt` "2750->55", comments
-  "No per hr (*2)" and "No per hour (*2) per 100g (/100)"). *Test:* per species
-  compute the archive-wide median g/fish; per (survey, year, country, platform)
-  compute the median ratio to that reference and look for blocks near 1e-3,
-  1e-2, 1e2 or 1e3. Discrete blocks confirm; a continuous spread is biology.
+  fields, both integer grams, only one mandatory. *Test:* the sub-sample
+  identity `SubFactor = CatCatchWgt / SubWgt` (which holds on nearly every row
+  outside `DataType` C; `DEVLOG.md`, 2026-12-17) filtered to `CatCatchWgt /
+  SubWgt` ~ 1 and `SubFactor > 1.5`, tabulated by survey x year x country.
 - **H-W6 — the 36 P blocks sharing one weight across main categories** are
   either genuinely equal catches or a wider repeat than the pseudo-category
   memo describes. *Test:* g/fish against the species norm for those blocks,
