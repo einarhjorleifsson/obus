@@ -1,0 +1,720 @@
+---
+title: "Checks on DATRAS survey data: example cases"
+subtitle: "A demonstration for IMBUS T4.1"
+date: today
+format:
+  html:
+    embed-resources: true
+    toc: true
+    toc-depth: 2
+    code-fold: true
+    code-summary: "code"
+    fig-width: 7.5
+execute:
+  message: false
+  warning: false
+---
+
+Every file submitted to DATRAS passes ICES's DATSU screening before upload:
+vocabulary, range and logical checks on each value, with critical errors
+blocking the upload. So everything below is in the archive *after* screening.
+Each case is a record that is valid field by field and wrong in combination:
+two fields of one record that contradict each other, the same data submitted
+twice, or one country's values standing apart from every other country's.
+
+Each case shows **one real example**, **how often the check fires across the
+archive**, and **the rule a routine check would run**, with a line on whether
+it moves a product (numbers or biomass per haul, a length distribution, an
+index). The cases are grouped by the kind of comparison, because that is what
+a routine template would implement; any survey, quarter or country is then a
+filter on the same code.
+
+The cases are taken from the data-issues register of `{obus}`
+([`data-issues.qmd`](https://github.com/einarhjorleifsson/obus/blob/main/vignettes/articles/data-issues.qmd)),
+which has the full entry for each, with the question it raises for the
+submitting institutes or ICES; the entry is named at the end of each case.
+Every number is computed when this document is rendered.
+
+```{r setup}
+# remotes::install_github("einarhjorleifsson/obus")
+library(obus)
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+options(width = 100, pillar.sigfig = 5)
+theme_set(theme_minimal(base_size = 11))
+```
+
+# 1. A value outside its declared range
+
+## 1.1 Placeholders in the haul records
+
+ICES's field descriptions declare a range for most numeric fields in HH. A
+value outside it is usually a placeholder (a zero, a 999) that was never
+declared as missing, so it gets averaged in as a real number.
+
+```{r hh-ranges}
+declared <- opus::op_dict("HH") |>
+  as_tibble() |>
+  filter(!is.na(range_min), !is.na(range_max), r_type %in% c("integer", "numeric")) |>
+  transmute(name, declared_min = as.numeric(range_min), declared_max = as.numeric(range_max))
+
+observed <- dr_con("HH") |>
+  summarise(across(all_of(declared$name),
+                   list(lo = ~ min(.x, na.rm = TRUE), hi = ~ max(.x, na.rm = TRUE)))) |>
+  collect() |>
+  pivot_longer(everything(), names_to = c("name", ".value"),
+               names_sep = "_(?=lo$|hi$)")
+
+breaches <- declared |>
+  left_join(observed, by = "name") |>
+  filter(lo < declared_min | hi > declared_max)
+breaches |> print(n = Inf)
+```
+
+The commonest placeholders, counted:
+
+```{r hh-placeholders}
+dr_con("HH") |>
+  summarise(hauls        = n(),
+            HaulLatitude_0 = sum(as.integer(HaulLatitude == 0), na.rm = TRUE),
+            CodendMesh_0   = sum(as.integer(CodendMesh == 0), na.rm = TRUE),
+            direction_999  = sum(as.integer(TowDirection == 999 | WindDirection == 999), na.rm = TRUE),
+            SpeedGround_99.9 = sum(as.integer(SpeedGround == 99.9), na.rm = TRUE),
+            HaulDuration_0_or_less = sum(as.integer(HaulDuration <= 0), na.rm = TRUE),
+            HaulDuration_over_120  = sum(as.integer(HaulDuration > 120), na.rm = TRUE)) |>
+  collect() |>
+  glimpse()
+```
+
+**As a routine check:** every numeric field against its declared range, per
+survey, country and year; a value repeated exactly (0, 999, 99.9) is reported
+as a likely placeholder rather than an outlier.
+**Moves a product?** Through the fields an analysis uses: gear geometry and
+speed for swept area, `HaulDuration` for every rate per hour.
+*Register: B8, A10.*
+
+## 1.2 Impossible values in the age records
+
+```{r ca-values}
+dr_con("CA") |>
+  summarise(age_records       = n(),
+            Age_below_0       = sum(as.integer(Age < 0), na.rm = TRUE),
+            Age_99            = sum(as.integer(Age == 99), na.rm = TRUE),
+            IndividualWeight_0 = sum(as.integer(IndividualWeight == 0), na.rm = TRUE)) |>
+  collect() |>
+  glimpse()
+```
+
+An age of `-1` is absence written as a number; 99 is a sentinel that the
+declared ceiling happens to make legal (the real ages thin out and stop well
+before it).
+
+**As a routine check:** the declared range, plus a gap test on the upper tail
+(a value far beyond the next highest is a sentinel, not a fish).
+**Moves a product?** Mean age and age-length keys.
+*Register: B9.*
+
+# 2. A mandatory field left empty
+
+## 2.1 No `SubsamplingFactor`
+
+`SubsamplingFactor` is mandatory, and `1` is a specific claim, *not
+sub-sampled*. Some length rows carry neither the claim nor a factor, yet still
+report `TotalNumber` and `SubsampledNumber`, whose ratio is what the factor
+would have been:
+
+```{r sf-missing}
+dr_con("HL") |>
+  inner_join(dr_con("HH") |> select(.id, DataType), by = ".id") |>
+  filter(DataType %in% c("R", "P", "S"), is.na(SubsamplingFactor),
+         NumberAtLength != 0, !is.na(LengthClass)) |>
+  group_by(.id, Valid_Aphia, SpeciesCategory, SpeciesSex) |>
+  summarise(sum_nal = sum(NumberAtLength, na.rm = TRUE),
+            tot     = max(TotalNumber, na.rm = TRUE),
+            sub     = max(SubsampledNumber, na.rm = TRUE), .groups = "drop") |>
+  summarise(groups          = n(),
+            ratio_known     = sum(as.integer(!is.na(tot) & !is.na(sub) & sub > 0)),
+            implied_1       = sum(as.integer(abs(tot - sub) < 0.5), na.rm = TRUE),
+            implied_over_1  = sum(as.integer(tot - sub >= 0.5), na.rm = TRUE),
+            implied_under_1 = sum(as.integer(sub - tot >= 0.5), na.rm = TRUE)) |>
+  collect() |>
+  glimpse()
+```
+
+Reading the gap as 1, which is what the `{DATRAS}` package does under
+`DataType` R, is right for some groups and understates the catch in others;
+the groups with an implied factor *below* 1 cannot be right at all.
+
+**As a routine check:** a mandatory field that is empty, reported with the
+value the record's own other fields imply.
+**Moves a product?** Yes, where the implied factor is above 1: the catch is
+understated by it.
+*Register: A7.*
+
+## 2.2 Maturity codes with no scale
+
+`IndividualMaturity` holds codes from several scales at once. `MaturityScale`,
+the field that says which, arrived late, so for most historical records the
+scale can only be inferred from the shape of the code:
+
+```{r maturity}
+dr_con("CA") |>
+  filter(!is.na(IndividualMaturity)) |>
+  mutate(code_family = case_when(
+    IndividualMaturity %in% c("1", "2", "3", "4", "5", "6")       ~ "numeric 1-6",
+    IndividualMaturity %in% c("61", "62", "63", "64", "65", "66") ~ "ICES 61-66",
+    IndividualMaturity %in% c("I", "II", "III", "IV", "V", "VI",
+                              "VII", "VIII", "IX", "X")            ~ "roman numerals",
+    IndividualMaturity %like% "R%"                                 ~ "R-codes",
+    TRUE                                                           ~ "letters"),
+    decade = (Year %/% 10) * 10) |>
+  group_by(decade) |>
+  summarise(records = n(),
+            with_MaturityScale = sum(as.integer(!is.na(MaturityScale))),
+            code_families = n_distinct(code_family), .groups = "drop") |>
+  arrange(decade) |>
+  collect()
+```
+
+**As a routine check:** a coded field whose code list is set by another field
+must have that field; and the code must belong to the list it names.
+**Moves a product?** Any maturity ogive pooled across submitters or decades.
+*Register: A11.*
+
+# 3. The same data submitted twice
+
+## 3.1 A length distribution submitted twice
+
+A length class can appear once per haul, species, sex, development stage and
+sampling category. This BITS plaice record has every class twice, so the
+raised lengths come to double the reported total:
+
+```{r dup-example}
+dup_id <- "BITS:2021:1:DK:26HF:TVS:77:35"
+dr_con("HL") |>
+  filter(.id == dup_id, Valid_Aphia == 127143) |>
+  count(SpeciesCategory, SpeciesSex, LengthClass, NumberAtLength,
+        name = "times_submitted") |>
+  count(times_submitted, name = "length_classes") |>
+  collect()
+
+dr_con("HL_summary") |>
+  filter(.id == dup_id, Valid_Aphia == 127143) |>
+  select(n_totalnumber, n_haul) |>
+  collect()
+```
+
+How often, by survey and country (`{obus}` marks these records
+`CNT_LEN_DUP`):
+
+```{r dup-reach}
+dr_con("hl_flag") |>
+  filter(code == "CNT_LEN_DUP") |>
+  inner_join(dr_con("HH") |> select(.id, Survey, Year, Country), by = ".id") |>
+  group_by(Survey, Country) |>
+  summarise(records = n(),
+            years = paste(min(Year, na.rm = TRUE), max(Year, na.rm = TRUE), sep = "-"),
+            .groups = "drop") |>
+  arrange(desc(records)) |>
+  collect()
+```
+
+**As a routine check:** uniqueness of the record's own key; a length class
+appearing twice within one key is a duplicate.
+**Moves a product?** Doubles everything built from the length measurements
+for these records.
+*Register: B4.*
+
+## 3.2 One length series under two `LengthType` codes
+
+`LengthType` codes are different length definitions, so the same fish measured
+two ways would fall in different classes. Two series identical in every class
+and count are one measurement written twice:
+
+```{r lt-example}
+dr_con("HL") |>
+  filter(.id == "BITS:2017:4:DK:26HF:TVS:552:42", Valid_Aphia == 127082) |>
+  group_by(LengthType) |>
+  summarise(length_rows        = n(),
+            sum_NumberAtLength = sum(NumberAtLength, na.rm = TRUE),
+            TotalNumber        = max(TotalNumber, na.rm = TRUE), .groups = "drop") |>
+  collect()
+
+dr_con("HL_length") |>
+  group_by(.id, Valid_Aphia, SpeciesValidity, SpeciesSex, DevelopmentStage,
+           length_mm, accuracy) |>
+  summarise(length_types = n_distinct(LengthType),
+            distinct_counts = n_distinct(n_measured), .groups = "drop") |>
+  filter(length_types > 1, distinct_counts == 1) |>
+  summarise(duplicated_length_classes = n(),
+            haul_species_records = n_distinct(paste0(.id, "|", Valid_Aphia))) |>
+  collect()
+```
+
+**As a routine check:** the same as 3.1 with `LengthType` dropped from the
+key: a series that repeats exactly under another code is a duplicate.
+**Moves a product?** Doubles the numbers at length for these records.
+*Register: A9.*
+
+# 4. A record that names no haul
+
+Every age record should name a haul in HH. Most that do not carry neither a
+station name nor a haul number:
+
+```{r orphans}
+dr_con("CA") |>
+  anti_join(dr_con("HH") |> select(.id), by = ".id") |>
+  group_by(Survey) |>
+  summarise(age_records = n(),
+            no_station_or_haul = sum(as.integer(is.na(StationName) & is.na(HaulNumber))),
+            .groups = "drop") |>
+  arrange(desc(age_records)) |>
+  collect()
+```
+
+**As a routine check:** referential integrity between the tables, per
+submission.
+**Moves a product?** An age record that names no haul drops out of any join to
+the hauls without a word: an age-length key loses it.
+*Register: B9.*
+
+# 5. Fields in one record that contradict each other
+
+## 5.1 A `SubsamplingFactor` below 1
+
+A raising factor multiplies a measured sub-sample up to the whole catch, so it
+cannot be below 1 without saying the catch was smaller than the sample. Two
+John dory, measured, with a factor of 0.615:
+
+```{r below-1}
+dr_con("HL") |>
+  filter(.id == "EVHOE:2011:4:FR:35HT:GOV:P1111:67", Valid_Aphia == 127427) |>
+  select(LengthClass, NumberAtLength, SubsamplingFactor, TotalNumber,
+         SpeciesCategoryWeight) |>
+  collect()
+
+dr_con("HL") |>
+  filter(!is.na(SubsamplingFactor), SubsamplingFactor < 1) |>
+  group_by(Survey, Country) |>
+  summarise(length_rows = n(), hauls = n_distinct(.id),
+            years = paste(min(Year, na.rm = TRUE), max(Year, na.rm = TRUE), sep = "-"),
+            lowest_factor = min(SubsamplingFactor, na.rm = TRUE), .groups = "drop") |>
+  arrange(desc(length_rows)) |>
+  collect()
+```
+
+**As a routine check:** `SubsamplingFactor` of at least 1; equivalently, a
+catch never smaller than the number of fish measured.
+**Moves a product?** The catch comes out smaller than what was in the hand.
+*Register: B1.*
+
+## 5.2 A rate per hour that was sub-sampled
+
+`DataType` C means the catch is reported as a rate per hour, and the format
+then requires `SubsamplingFactor` to be 1. These records say both. Which of the
+two is wrong can be tested: only one rule reproduces the reported
+`TotalNumber`.
+
+```{r c-factor}
+c_conflict <- dr_con("HL") |>
+  inner_join(dr_con("HH") |> select(.id, DataType, HaulDuration), by = ".id") |>
+  filter(DataType == "C", SubsamplingFactor > 1)
+
+c_conflict |>
+  group_by(Survey, Country) |>
+  summarise(hauls = n_distinct(.id),
+            years = paste(min(Year, na.rm = TRUE), max(Year, na.rm = TRUE), sep = "-"),
+            max_factor = max(SubsamplingFactor, na.rm = TRUE), .groups = "drop") |>
+  collect()
+
+c_conflict |>
+  group_by(.id, Valid_Aphia, SpeciesCategory, SpeciesSex) |>
+  summarise(s   = sum(NumberAtLength, na.rm = TRUE),
+            f   = max(SubsamplingFactor, na.rm = TRUE),
+            d   = max(HaulDuration, na.rm = TRUE),
+            tot = max(TotalNumber, na.rm = TRUE), .groups = "drop") |>
+  summarise(groups = n(),
+            total_fits_subsampling_rule = sum(as.integer(abs(tot - s * f) < 0.5)),
+            total_fits_per_hour_rule    = sum(as.integer(abs(tot - s * d / 60) < 0.5))) |>
+  collect()
+```
+
+The numbers fit sub-sampling, not a rate: the `DataType` label is the wrong
+field, not the factor.
+
+**As a routine check:** the dependency rules between fields (here: C implies a
+factor of 1), and where one fails, which reading the record's own arithmetic
+supports.
+**Moves a product?** Read as the label says, these catches are understated by
+the factor.
+*Register: B2.*
+
+## 5.3 A length row that reports no fish
+
+```{r zero-nal}
+dr_con("HL") |>
+  filter(.id == "BITS:1992:1:SE:77AR:GOV:50:1", Valid_Aphia == 126436) |>
+  summarise(length_rows        = n(),
+            rows_reporting_0   = sum(as.integer(NumberAtLength == 0)),
+            sum_NumberAtLength = sum(NumberAtLength, na.rm = TRUE),
+            SubsampledNumber   = max(SubsampledNumber, na.rm = TRUE),
+            TotalNumber        = max(TotalNumber, na.rm = TRUE),
+            SubsamplingFactor  = max(SubsamplingFactor, na.rm = TRUE)) |>
+  collect()
+
+dr_con("HL") |>
+  filter(NumberAtLength == 0) |>
+  summarise(rows = n(), hauls = n_distinct(.id), surveys = n_distinct(Survey)) |>
+  collect()
+```
+
+Most of the length rows report no fish, the rest sum to fewer than either
+`SubsampledNumber` or `TotalNumber`, and at a factor of 1 no raising
+reconciles the three counts.
+
+**As a routine check:** a length row must report at least one fish; and the
+three counts of one record (`NumberAtLength` summed, `SubsampledNumber`,
+`TotalNumber`) must agree through the factor.
+**Moves a product?** Rarely: a class with no fish cannot enter a distribution.
+*Register: B3.*
+
+# 6. Two routes to one catch total
+
+## 6.1 The submitted total against the raised lengths
+
+A catch total is stated twice: directly, as `TotalNumber`, and as the length
+rows raised by their factor. Where a submission is well formed the two agree to
+within the rounding a non-integer factor causes:
+
+```{r routes}
+dr_con("HL") |>
+  inner_join(dr_con("HH") |> select(.id, DataType), by = ".id") |>
+  filter(DataType %in% c("R", "P", "S"), !is.na(LengthClass), NumberAtLength != 0) |>
+  group_by(.id, Valid_Aphia, SpeciesCategory, SpeciesValidity, SpeciesSex) |>
+  summarise(reported = max(TotalNumber, na.rm = TRUE),
+            raised   = sum(NumberAtLength * SubsamplingFactor, na.rm = TRUE),
+            .groups  = "drop") |>
+  filter(!is.na(reported), !is.na(raised)) |>
+  summarise(groups          = n(),
+            agree_within_1  = sum(as.integer(abs(reported - raised) < 1)),
+            reported_higher = sum(as.integer(reported - raised >= 1)),
+            raised_higher   = sum(as.integer(raised - reported >= 1))) |>
+  collect() |>
+  glimpse()
+```
+
+Where they disagree, the pattern usually says why. `{obus}` sorts every
+disagreement into a code (`hl_flag`), and the code's `kind` says what sort of
+thing it is: `property` is the format behaving as documented, `intrinsic` is
+arithmetic that cannot come out exact, `suspect` is a recognisable defect, and
+`unexplained` is a disagreement with no established cause:
+
+```{r flag-codes}
+dr_con("hl_flag") |>
+  count(code, name = "records") |>
+  inner_join(dr_con("hl_flag_code") |> select(code, kind, label), by = "code") |>
+  arrange(kind, desc(records)) |>
+  select(kind, code, label, records) |>
+  collect() |>
+  print(n = Inf)
+```
+
+**As a routine check:** the two routes compared per haul, species and sampling
+category, and each disagreement classified, so that a survey group sees its
+`suspect` and `unexplained` records and not the documented ones.
+**Moves a product?** For fish barely; for species counted but not measured
+(most invertebrates) the length route misses most of the catch.
+*Register: A6.*
+
+## 6.2 Fish in the total that never entered a length row
+
+One survey has a pattern of its own: whole fish in `TotalNumber` beyond the
+length rows, at a factor of 1, with `SubsampledNumber` siding with the lengths:
+
+```{r canmar}
+dr_con("HL") |>
+  inner_join(dr_con("HH") |> select(.id, DataType), by = ".id") |>
+  filter(Survey == "Can-Mar", DataType %in% c("R", "P", "S"),
+         !is.na(LengthClass), NumberAtLength != 0) |>
+  group_by(.id, Valid_Aphia) |>
+  summarise(s = sum(NumberAtLength, na.rm = TRUE),
+            f = max(SubsamplingFactor, na.rm = TRUE),
+            sub = max(SubsampledNumber, na.rm = TRUE),
+            tot = max(TotalNumber, na.rm = TRUE), .groups = "drop") |>
+  filter(!is.na(tot), !is.na(f), f == 1, s > 0, tot - s >= 1) |>
+  summarise(records        = n(),
+            gap_whole_fish = sum(as.integer(abs((tot - s) - round(tot - s)) < 1e-9)),
+            SubsampledNumber_equals_lengths = sum(as.integer(abs(sub - s) < 0.5)),
+            SubsampledNumber_equals_total   = sum(as.integer(abs(sub - tot) < 0.5))) |>
+  collect() |>
+  glimpse()
+```
+
+**As a routine check:** 6.1 run per survey; a survey whose disagreements share
+one shape is a practice to ask about once, not record by record.
+**Moves a product?** Built on the lengths, these catches are understated.
+*Register: B5.*
+
+# 7. One total written on several rows
+
+A species in one haul can have several rows: one per sex, per sampling
+category, per record type (`SpeciesValidity`). The submitted total and weight
+are written on each, and nothing in the record says whether each row carries
+its own value or one value repeated. A whiting in two sampling categories,
+where both report the total of the two together:
+
+```{r categories-example}
+dr_con("HL") |>
+  filter(.id == "NS-IBTS:2022:3:GB-SCT:748S:GOV:141:141", Valid_Aphia == 126438) |>
+  group_by(SpeciesCategory) |>
+  summarise(sum_NumberAtLength    = sum(NumberAtLength, na.rm = TRUE),
+            SubsamplingFactor     = max(SubsamplingFactor, na.rm = TRUE),
+            TotalNumber           = max(TotalNumber, na.rm = TRUE),
+            SpeciesCategoryWeight = max(SpeciesCategoryWeight, na.rm = TRUE),
+            .groups = "drop") |>
+  collect()
+```
+
+Category 11 raises to about 354 and category 12 adds 7: the 361 on both rows is
+the sum, written twice. Read per category, the catch doubles. Whether a
+repeated total is a house style or case-by-case decides how it can be handled,
+so the check is best shown by country. For sex rows:
+
+```{r sex-by-country}
+#| fig-height: 4.2
+#| fig-alt: "Share of multi-sex records where one total is written on every sex row, by country, with point size showing how many such records the country contributes. One country repeats the total in nearly all of its records; the others are spread lower."
+sex_by_country <- dr_con("HL") |>
+  distinct(Country, .id, Valid_Aphia, SpeciesCategory, SpeciesValidity,
+           DevelopmentStage, SpeciesSex, TotalNumber) |>
+  group_by(Country, .id, Valid_Aphia, SpeciesCategory, SpeciesValidity,
+           DevelopmentStage) |>
+  summarise(n_sex = n_distinct(SpeciesSex),
+            n_val = n_distinct(TotalNumber), .groups = "drop") |>
+  filter(n_sex > 1) |>
+  group_by(Country) |>
+  summarise(records = n(), repeated = sum(as.integer(n_val == 1)), .groups = "drop") |>
+  filter(records >= 500) |>
+  mutate(pct = 100 * repeated / records) |>
+  collect()
+
+sex_by_country |>
+  mutate(Country = reorder(Country, pct)) |>
+  ggplot(aes(pct, Country)) +
+  geom_segment(aes(x = 0, xend = pct, yend = Country), colour = "grey80") +
+  geom_point(aes(size = records)) +
+  scale_size_area(max_size = 8, name = "multi-sex\nrecords") +
+  labs(x = "records where one total is written on every sex row (%)", y = NULL)
+```
+
+**As a routine check:** per haul and species, does a total or weight repeat
+across sex, category or record-type rows, and does each row's own arithmetic
+support its value? Reported per country, so a house style shows as one.
+Under pseudo-category sampling (`DataType` P) a repeated category weight is the
+documented convention and is not reported.
+**Moves a product?** Summing repeated rows inflates the haul's catch by the
+number of rows; collapsing genuine per-row values understates it.
+*Register: A2, A3, A4, A5, A8.*
+
+# 8. Country beside country, year beside year
+
+The checks above test a record against itself. These test it against the
+others: what is consistent within a record and impossible beside its
+neighbours.
+
+## 8.1 Catch weights in the wrong unit
+
+A catch weight divided by the number of fish is the weight of an average fish.
+That cannot differ a hundredfold between countries fishing the same survey.
+BITS, first quarter, cod, plaice and herring pooled:
+
+```{r weight-plot}
+#| fig-height: 3.6
+#| fig-alt: "Median grams per fish by year in BITS quarter 1, by country, to 2006. Germany, Denmark and Russia sit around two orders of magnitude below the other countries for a run of years each; Poland drops as far in single years."
+weights <- dr_con("HL") |>
+  filter(Survey == "BITS",
+         Valid_Aphia %in% c(126436, 127143, 126417)) |>      # cod, plaice, herring
+  distinct(.id, Year, Quarter, Country, Valid_Aphia, TotalNumber, SpeciesCategoryWeight) |>
+  filter(TotalNumber > 0, SpeciesCategoryWeight > 0) |>
+  mutate(g = SpeciesCategoryWeight / TotalNumber) |>
+  collect()
+
+weights |>
+  filter(Quarter == 1, Year <= 2006) |>
+  group_by(Year, Country) |>
+  summarise(median_g = median(g), .groups = "drop") |>
+  complete(Country, Year) |>                  # a missing year breaks the line
+  ggplot(aes(Year, median_g, colour = Country)) +
+  geom_line(na.rm = TRUE) + geom_point(size = 1, na.rm = TRUE) +
+  scale_y_log10() +
+  labs(x = NULL, y = "median grams per fish (log scale)", colour = NULL)
+```
+
+Every quarter, country and species whose median weight per fish is more than
+twenty times away from that species' typical weight in the survey (taken over
+every quarter, year and country, because within one quarter the errors can be
+the majority):
+
+```{r weight-table}
+year_runs <- function(y) {
+  y <- sort(unique(y))
+  runs <- split(y, cumsum(c(1, diff(y) != 1)))
+  paste(vapply(runs, function(r) if (length(r) == 1) as.character(r)
+                                 else paste(min(r), max(r), sep = "-"), ""),
+        collapse = ", ")
+}
+
+weights |>
+  group_by(Valid_Aphia, Quarter, Country, Year) |>
+  summarise(median_g = median(g), .groups = "drop") |>
+  group_by(Valid_Aphia) |>
+  mutate(factor = median_g / median(median_g)) |>
+  ungroup() |>
+  filter(factor < 1 / 20 | factor > 20) |>
+  inner_join(dr_con("species") |>
+               filter(Valid_Aphia %in% c(126436, 127143, 126417)) |>
+               select(Valid_Aphia, latin) |>
+               collect(),
+             by = "Valid_Aphia") |>
+  group_by(Country, Quarter, latin) |>
+  summarise(years = year_runs(Year), factor = median(factor), .groups = "drop") |>
+  mutate(factor = ifelse(factor < 1, paste0("1/", signif(1 / factor, 1)),
+                         paste0(signif(factor, 1), "x"))) |>
+  arrange(Country, Quarter, latin) |>
+  print(n = Inf)
+```
+
+The long runs end on a date per country, as a unit corrected at the institute
+would; the single years look like one submission. Each record is
+self-consistent, so no check on a record by itself can see this.
+
+**As a routine check:** weight per fish per species, survey, country and year,
+against the species' typical weight; reported with the factor, since a factor
+near 100 or 1000 names the unit.
+**Moves a product? Yes, and it can manufacture one.** A biomass series built on
+these weights steps up a hundredfold where each run ends.
+*Register: B6.*
+
+## 8.2 Haul positions copied or missing
+
+`ShootLatitude`/`ShootLongitude` are where the gear went in,
+`HaulLatitude`/`HaulLongitude` where it came out. An end position identical to
+the shoot position, at full precision, is a copy, and gives a tow of zero
+distance instead of an honest gap:
+
+```{r positions}
+dr_con("HH") |>
+  group_by(Country) |>
+  summarise(hauls = n(),
+            no_end_position = sum(as.integer(is.na(HaulLatitude) | is.na(HaulLongitude))),
+            end_equals_shoot = sum(as.integer(ShootLatitude == HaulLatitude &
+                                              ShootLongitude == HaulLongitude), na.rm = TRUE),
+            .groups = "drop") |>
+  filter(hauls > 250) |>
+  collect() |>
+  mutate(no_end_pct    = round(100 * no_end_position / hauls, 1),
+         identical_pct = round(100 * end_equals_shoot / (hauls - no_end_position), 1)) |>
+  select(Country, hauls, no_end_pct, identical_pct) |>
+  arrange(desc(identical_pct)) |>
+  print(n = Inf)
+```
+
+**As a routine check:** the share of hauls with no end position, or one equal
+to the shoot position, per survey, country and year; a share near 100% for one
+country-year is a practice, not chance.
+**Moves a product?** Towed distance from positions, and the swept area and
+density built on it.
+*Register: B7.*
+
+## 8.3 Identifications
+
+A species recorded only to genus or family by one country, for a block of
+years, while its neighbours on the same grounds resolve it. Gurnards in the
+North Sea and Channel surveys:
+
+```{r gurnards}
+unresolved <- c(125598, 126178, 150636)                 # Eutrigla, Chelidonichthys, Triglidae
+gurnards   <- c(unresolved, 127259, 127261, 127262, 127263, 150637)
+
+dr_con("HL_summary") |>
+  filter(Survey %in% c("NS-IBTS", "FR-CGFS", "BTS"), Valid_Aphia %in% gurnards) |>
+  inner_join(dr_con("HH") |> select(.id, Country), by = ".id") |>
+  mutate(unresolved = Valid_Aphia %in% unresolved) |>
+  group_by(Country, Year) |>
+  summarise(total = sum(n_haul, na.rm = TRUE),
+            unresolved = sum(if_else(unresolved, n_haul, 0), na.rm = TRUE),
+            .groups = "drop") |>
+  collect() |>
+  # na.rm: a year whose gurnards were counted but not measured has no n_haul,
+  # and without it that country's total is NA and the filter drops it.
+  group_by(Country) |>
+  summarise(pct_unresolved = round(100 * sum(unresolved, na.rm = TRUE) /
+                                     sum(total, na.rm = TRUE), 1),
+            years_mostly_unresolved = sum(unresolved > total / 2, na.rm = TRUE),
+            total = sum(total, na.rm = TRUE), .groups = "drop") |>
+  filter(total > 1000) |>
+  arrange(desc(pct_unresolved))
+```
+
+And species no trawl should catch in numbers:
+
+```{r birds}
+dr_con("HL_summary") |>
+  filter(Valid_Aphia %in% c(232039, 159048)) |>       # smew, Baird's sandpiper
+  select(.id, latin, n_totalnumber, w_haul) |>
+  collect()
+```
+
+**As a routine check:** the share of a species group recorded above species
+level, per country and year; and a list of taxa outside what the survey can
+catch.
+**Moves a product?** A per-species series loses that country's catch for those
+years.
+*Register: B10.*
+
+# 9. What a routine check must not report
+
+These look like errors and are the format working as documented. A routine
+check that reports them buries the real ones:
+
+- **`DataType` C reports a rate per hour**, already raised, with
+  `SubsamplingFactor` 1; its length rows are not counts of measured fish.
+- **Under pseudo-category sampling (`DataType` P) the category weight is
+  written on every sub-category.**
+- **A species counted, weighed or noted present but never measured** has no
+  length rows (`SpeciesValidity` 4 to 7).
+- **What a survey records widens over time**, invertebrates especially: an
+  absence is only a zero if the taxon was being recorded that year.
+- **`Quarter` is the survey's label**, not always the calendar quarter of the
+  haul.
+- **A nominal gear spread can stand in a measurement field**, as a constant.
+- **`HaulValidity` has more codes than valid and invalid**, and which a
+  product uses is a choice of the analysis.
+
+# The checks in one table
+
+| Case | Check | Compares |
+|---|---|---|
+| 1.1 | HH values outside their declared range; repeated placeholders | a field with its declaration |
+| 1.2 | Impossible ages and weights | a field with its declaration |
+| 2.1 | `SubsamplingFactor` empty | a field with the format's requirement |
+| 2.2 | Maturity code with no scale | two fields of one record |
+| 3.1 | Length class submitted twice | rows sharing a key |
+| 3.2 | Length series repeated under another `LengthType` | rows sharing a key |
+| 4 | Age record naming no haul | two tables |
+| 5.1 | `SubsamplingFactor` below 1 | fields of one record |
+| 5.2 | `DataType` C with a factor above 1 | fields of one record, and of the haul |
+| 5.3 | Length row with no fish; counts that do not reconcile | fields of one record |
+| 6.1 | Submitted total against raised lengths, classified | two routes to one number |
+| 6.2 | One survey's disagreements sharing a shape | the same, across a survey |
+| 7 | One total or weight repeated across rows | rows of one haul and species, by country |
+| 8.1 | Weight per fish | countries and years |
+| 8.2 | Copied or missing end positions | countries and years |
+| 8.3 | Unresolved identifications; implausible taxa | countries and years |
+
+Two items in the register are left out because they are not checks on survey
+data: what `TotalNumber` means (a question about the definition, for ICES), and
+ICES's derived products (CPUEL and the FlexFile).
+
+*Rendered with `{obus}` `r packageVersion("obus")`, reading the published
+tables release.*

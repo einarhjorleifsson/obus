@@ -19,3 +19,4 @@
 ^README\.html$
 ^pkgdown$
 ^\.github$
+^reports$
