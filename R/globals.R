@@ -53,5 +53,5 @@ utils::globalVariables(c(
   "n_tested", "n_failed", "share", "median_observed",
   # the record checks
   "field", ".linked", ".rows", ".other", ".sf", "WingSpread", "DoorSpread",
-  "IndividualMaturity", "MaturityScale"
+  "IndividualMaturity", "MaturityScale", ".rec", ".len", ".l"
 ))

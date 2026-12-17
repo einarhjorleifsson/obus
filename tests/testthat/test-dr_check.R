@@ -290,6 +290,51 @@ test_that("dr_check_units() refuses arguments out of range", {
   expect_error(dr_check_units(h[, -1]), "missing required columns: .id")
 })
 
+# coverage --------------------------------------------------------------------------
+
+# Three submissions. A: a1 with lengths, a2 with nothing. B: totals only. C: c1 with
+# nothing; c2, not passed in, has lengths.
+cv_hauls <- function() {
+  data.frame(.id = c("a1", "a2", "b1", "b2", "c1", "c2"), Survey = "S",
+             Year = 2000L, Quarter = 1L, Country = c("A", "A", "B", "B", "C", "C"),
+             stringsAsFactors = FALSE)
+}
+
+cv_hl <- function() {
+  data.frame(.id = c("a1", "a1", "b1", "b2", "c2"), LengthClass = c(10, 11, NA, NA, 20))
+}
+
+cv_run <- function(hauls = cv_hauls()[cv_hauls()$.id != "c2", ]) {
+  chk_order(.dr_check_coverage(hauls, cv_hl()))
+}
+
+test_that("dr_check_coverage() returns one row per submission and code", {
+  out <- cv_run()
+  expect_named(out, c("check", "Survey", "Year", "Quarter", "Country", "observed",
+                      "threshold", "pass"))
+  rec <- out[out$check == "COV_NO_RECORDS", ]
+  len <- out[out$check == "COV_NO_LENGTHS", ]
+  expect_equal(rec$Country, c("A", "B", "C"))
+  expect_equal(rec$observed, c(0.5, 1, 0))
+  expect_equal(rec$pass, c(TRUE, TRUE, FALSE))
+  # no records at all: the lengths are not tested
+  expect_equal(len$observed, c(0.5, 0, NA))
+  expect_equal(len$pass, c(TRUE, FALSE, NA))
+  # only the hauls passed in count towards a submission
+  all <- cv_run(cv_hauls())
+  expect_equal(all$pass[all$check == "COV_NO_RECORDS" & all$Country == "C"], TRUE)
+})
+
+test_that("dr_check_coverage() gives the same result lazy and in memory", {
+  con <- chk_duck()
+  hauls <- cv_hauls()[cv_hauls()$.id != "c2", ]
+  lazy <- .dr_check_coverage(dplyr::copy_to(con, hauls, "hh"), dplyr::copy_to(con, cv_hl(), "hl"))
+  expect_s3_class(lazy, "tbl_lazy")
+  expect_equal(chk_order(lazy), cv_run())
+  # hauls in memory, HL in the database
+  expect_equal(chk_order(.dr_check_coverage(hauls, dplyr::copy_to(con, cv_hl(), "hl2"))), cv_run())
+})
+
 # the code table --------------------------------------------------------------------
 
 test_that("the code table documents every code, once, with a known kind", {
@@ -303,7 +348,7 @@ test_that("the code table documents every code, once, with a known kind", {
   }
   emitted <- c(dr_check_positions(chk_hauls())$check,
                .dr_check_weights(chk_hauls(), chk_len(), chk_smry(), chk_lw(), 3)$check,
-               cu_run()$check)
+               cu_run()$check, cv_run()$check)
   expect_true(all(emitted %in% codes$code))
 })
 

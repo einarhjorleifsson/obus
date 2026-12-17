@@ -9,6 +9,7 @@
 #   dr_check_positions()   haul: end position missing, or copied from the shoot
 #   dr_check_weights()     haul x species: reported catch weight against lengths
 #   dr_check_units()       submission x species: lengths or weights in another unit
+#   dr_check_coverage()    submission: no catch records, or no lengths, at all
 #   dr_summarise_checks()  tested, failed and share, by whatever you group by
 #
 # The checks whose unit is a record, and which take their record table rather
@@ -397,6 +398,82 @@ dr_check_units <- function(data, ratio = 5, tol = 0.15, share = 0.5,
   dplyr::union_all(.dr_check_select(lengths, "Valid_Aphia"),
                    .dr_check_select(len_weight, "Valid_Aphia")) |>
     dplyr::union_all(.dr_check_select(wgt_unit, "Valid_Aphia"))
+}
+
+#' Check coverage: a whole submission with no catch records
+#'
+#' For each submission (survey, country, year and quarter), whether any of its
+#' hauls has a catch record in HL, and whether any has a length measurement.
+#' Hauls whose catches were never submitted enter an analysis as hauls that
+#' caught nothing; a submission that lost its catch records turns into a run of
+#' zeros that looks like a collapse.
+#'
+#' @details
+#' Two codes, one row per submission:
+#'
+#' * `COV_NO_RECORDS`: `observed` is the share of the submission's hauls with
+#'   any HL record, and `pass` is `FALSE` where it is 0.
+#' * `COV_NO_LENGTHS`: `observed` is the share with a length row, and `pass` is
+#'   `FALSE` where it is 0: totals only, so the submission's length
+#'   distributions are unknown rather than empty. `NA` where the submission has
+#'   no catch records at all.
+#'
+#' `threshold` is 0. The check is `{DATRASextra}`'s `clean_datras()`'s, which
+#' lists survey-year-quarters with hauls and no length records. BITS's stations
+#' with no oxygen (`HaulValidity` N) are zero catches by design, so a
+#' submission of nothing else fails `COV_NO_RECORDS` correctly; filter on
+#' `HaulValidity` first to leave them out. Only the hauls passed in count
+#' towards a submission.
+#'
+#' @inheritParams dr_check_weights
+#'
+#' @return A table, lazy if `data` is, with `check`, `Survey`, `Year`,
+#'   `Quarter`, `Country`, `observed`, `threshold` and `pass`.
+#' @seealso [dr_summarise_checks()].
+#' @export
+#'
+#' @examples
+#' \dontrun{
+#' dr_con("HH") |>
+#'   dplyr::filter(HaulValidity %in% c("V", "N")) |>
+#'   dr_check_coverage() |>
+#'   dplyr::filter(!pass) |>
+#'   dplyr::collect()
+#' }
+dr_check_coverage <- function(data) {
+  .dr_require_cols(data, .dr_haul_cols, "dr_check_coverage")
+  .dr_check_return(.dr_check_coverage(data, dr_con("HL")), data)
+}
+
+# The check, with HL injectable so that it is testable offline.
+.dr_check_coverage <- function(data, hl) {
+  .dr_check_known(c("COV_NO_RECORDS", "COV_NO_LENGTHS"))
+  hauls <- dplyr::select(data, dplyr::all_of(.dr_haul_cols))
+  hl <- dplyr::semi_join(hl, hauls, by = ".id", copy = TRUE)
+  records <- hl |> dplyr::distinct(.id) |> dplyr::mutate(.rec = 1L)
+  lengths <- hl |>
+    dplyr::filter(!is.na(LengthClass)) |>
+    dplyr::distinct(.id) |>
+    dplyr::mutate(.len = 1L)
+
+  submissions <- hauls |>
+    dplyr::left_join(records, by = ".id", copy = TRUE) |>
+    dplyr::left_join(lengths, by = ".id", copy = TRUE) |>
+    dplyr::group_by(Survey, Year, Quarter, Country) |>
+    dplyr::summarise(.n = as.numeric(dplyr::n()),
+                     .r = as.numeric(sum(dplyr::coalesce(.rec, 0L), na.rm = TRUE)),
+                     .l = as.numeric(sum(dplyr::coalesce(.len, 0L), na.rm = TRUE)),
+                     .groups = "drop")
+
+  no_records <- submissions |>
+    dplyr::mutate(check = "COV_NO_RECORDS", observed = .r / .n, threshold = 0,
+                  pass = observed > threshold)
+  no_lengths <- submissions |>
+    dplyr::mutate(check = "COV_NO_LENGTHS",
+                  observed = dplyr::if_else(.r > 0, .l / .n, NA_real_), threshold = 0,
+                  pass = observed > threshold)
+  dplyr::union_all(.dr_check_select(no_records, character()),
+                   .dr_check_select(no_lengths, character()))
 }
 
 #' Summarise checks: how many tested, how many failed, and the share
