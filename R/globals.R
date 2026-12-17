@@ -50,5 +50,7 @@ utils::globalVariables(c(
   "length_cm", "n_hour",
   # checks and their summary
   "check", "observed", "threshold", "pass", ".has_end", "HaulLatitude", "HaulLongitude",
-  "n_tested", "n_failed", "share", "median_observed"
+  "n_tested", "n_failed", "share", "median_observed",
+  # the record checks
+  "field"
 ))

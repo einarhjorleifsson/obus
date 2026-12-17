@@ -11,6 +11,9 @@
 #   dr_check_units()       submission x species: lengths or weights in another unit
 #   dr_summarise_checks()  tested, failed and share, by whatever you group by
 #
+# The checks whose unit is a record, and which take their record table rather
+# than the hauls, are in dr_check_records.R.
+#
 # Every check reads plain tables with ICES's field names and uses dplyr verbs
 # only, so it runs lazily in DuckDB or on data frames with identical results,
 # and the code can move to wherever the checks are hosted after IMBUS.
