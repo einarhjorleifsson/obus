@@ -84,8 +84,10 @@ in memory. Usually <code>dr_con("HH")</code>, optionally filtered.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A tibble with the grouping columns, <code>latin</code>, <code>n_hauls</code>, <code>cpue</code>
-(numbers per hour), <code>lower</code> and <code>upper</code>.</p>
+    <p>A tibble with the grouping columns, <code>latin</code>, <code>n_hauls</code> (every haul
+in the group, including those left out of the mean), <code>n_unknown</code> (hauls
+that caught the species but gave no number), <code>cpue</code> (numbers per hour),
+<code>lower</code> and <code>upper</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -104,13 +106,22 @@ the session's random state, which is left as it was.</p></li>
 </ul><p>Both treat the hauls in a group as independent draws, not as the survey's
 design (strata, rectangles), and neither is reliable at a handful of hauls.
 With fewer than two hauls in the mean both are <code>NA</code>; where none of them
-caught the species both are zero.</p>
+caught the species both are zero, unless it was caught in hauls that gave
+no number (below), when they are <code>NA</code> with <code>cpue</code>.</p>
 <p><strong>Which hauls enter the mean.</strong> A haul enters if its hourly rate is
 defined, and that is decided by the haul, never by its catch: it needs a
 positive <code>HaulDuration</code>, or <code>DataType</code> C, which reports the rate itself
 (see <code><a href="dr_add_catch.html">dr_add_catch()</a></code>). Any other haul with a missing or non-positive
 duration is left out whether or not it caught the species; <code>n_hauls</code> still
 counts it.</p>
+<p><strong>A haul that caught the species but gave no number</strong> (a record with no
+<code>TotalNumber</code>, such as <code>SpeciesValidity</code> 5, presence or absence only) is
+unknown, not zero, and is left out of the mean too. Unlike the hauls above,
+it is left out because of its catch, so the mean over the rest is too low,
+and <code>n_unknown</code> counts these hauls so that you can see where. Where it holds
+every haul that caught the species, the mean would be over hauls that did
+not catch it, which is zero by construction, so <code>cpue</code> is <code>NA</code> instead: the
+species was caught, but not counted.</p>
 <p>BITS's no-oxygen stations (<code>HaulValidity</code> N) are recorded as zero catches,
 towed or not, and count as zeros, as in ICES's BITS index. Filter <code>data</code> on
 <code>HaulValidity</code> to leave them out.</p>

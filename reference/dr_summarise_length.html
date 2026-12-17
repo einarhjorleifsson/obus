@@ -80,7 +80,8 @@ them at their lower boundary, or <code>"spread"</code> their numbers evenly over
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A tibble with the grouping columns, <code>latin</code>, <code>length_cm</code>, <code>n_hauls</code>
-(the hauls in the group, including any left out of the mean) and
+(the hauls in the group, including any left out of the mean),
+<code>n_unknown</code> (hauls that caught the species but have no rated lengths) and
 <code>n_hour</code> (mean number per hour per haul); with <code>coarse = "spread"</code>, also
 <code>share_spread</code>.</p>
     </div>
@@ -97,9 +98,13 @@ defined on it, and that is decided by the haul, never by its catch:
 <code>DataType</code> C reports the rate itself, and R, P and S give one with a
 positive <code>HaulDuration</code>. Any other haul is left out whether or not it
 caught the species; <code>n_hauls</code> still counts it. A haul that caught the
-species but has no rate at any of its lengths (a <code>SubsamplingFactor</code> never
-submitted) is unknown for that species, not zero, and is left out of that
-species' mean, as a record with no value is in <code><a href="dr_summarise_cpue.html">dr_summarise_cpue()</a></code>.
+species but has no rate at any of its lengths is unknown for that species,
+not zero: it was counted but not measured (<code>SpeciesValidity</code> 4 to 7), or
+its <code>SubsamplingFactor</code> was never submitted. It is left out of that
+species' mean, as a haul that gave no number is in <code><a href="dr_summarise_cpue.html">dr_summarise_cpue()</a></code>,
+and <code>n_unknown</code> counts these hauls: left out because of their catch, they
+make the mean over the rest too low. Where they are every haul that caught
+the species, there are no lengths, and so no rows.
 BITS's no-oxygen stations (<code>HaulValidity</code> N) count as zeros, as in
 <code><a href="dr_summarise_cpue.html">dr_summarise_cpue()</a></code>.</p>
 <p><strong>Classes wider than a centimetre.</strong> Some countries recorded some species in

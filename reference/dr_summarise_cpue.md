@@ -44,8 +44,10 @@ dr_summarise_cpue(
 
 ## Value
 
-A tibble with the grouping columns, `latin`, `n_hauls`, `cpue` (numbers
-per hour), `lower` and `upper`.
+A tibble with the grouping columns, `latin`, `n_hauls` (every haul in
+the group, including those left out of the mean), `n_unknown` (hauls
+that caught the species but gave no number), `cpue` (numbers per hour),
+`lower` and `upper`.
 
 ## Details
 
@@ -68,7 +70,9 @@ per hour), `lower` and `upper`.
 Both treat the hauls in a group as independent draws, not as the
 survey's design (strata, rectangles), and neither is reliable at a
 handful of hauls. With fewer than two hauls in the mean both are `NA`;
-where none of them caught the species both are zero.
+where none of them caught the species both are zero, unless it was
+caught in hauls that gave no number (below), when they are `NA` with
+`cpue`.
 
 **Which hauls enter the mean.** A haul enters if its hourly rate is
 defined, and that is decided by the haul, never by its catch: it needs a
@@ -77,6 +81,15 @@ positive `HaulDuration`, or `DataType` C, which reports the rate itself
 [`dr_add_catch()`](https://einarhjorleifsson.github.io/obus/reference/dr_add_catch.md)).
 Any other haul with a missing or non-positive duration is left out
 whether or not it caught the species; `n_hauls` still counts it.
+
+**A haul that caught the species but gave no number** (a record with no
+`TotalNumber`, such as `SpeciesValidity` 5, presence or absence only) is
+unknown, not zero, and is left out of the mean too. Unlike the hauls
+above, it is left out because of its catch, so the mean over the rest is
+too low, and `n_unknown` counts these hauls so that you can see where.
+Where it holds every haul that caught the species, the mean would be
+over hauls that did not catch it, which is zero by construction, so
+`cpue` is `NA` instead: the species was caught, but not counted.
 
 BITS's no-oxygen stations (`HaulValidity` N) are recorded as zero
 catches, towed or not, and count as zeros, as in ICES's BITS index.

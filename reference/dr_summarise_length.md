@@ -37,7 +37,8 @@ dr_summarise_length(data, species, ..., coarse = c("keep", "spread"))
 ## Value
 
 A tibble with the grouping columns, `latin`, `length_cm`, `n_hauls` (the
-hauls in the group, including any left out of the mean) and `n_hour`
+hauls in the group, including any left out of the mean), `n_unknown`
+(hauls that caught the species but have no rated lengths) and `n_hour`
 (mean number per hour per haul); with `coarse = "spread"`, also
 `share_spread`.
 
@@ -57,11 +58,15 @@ defined on it, and that is decided by the haul, never by its catch:
 `DataType` C reports the rate itself, and R, P and S give one with a
 positive `HaulDuration`. Any other haul is left out whether or not it
 caught the species; `n_hauls` still counts it. A haul that caught the
-species but has no rate at any of its lengths (a `SubsamplingFactor`
-never submitted) is unknown for that species, not zero, and is left out
-of that species' mean, as a record with no value is in
-[`dr_summarise_cpue()`](https://einarhjorleifsson.github.io/obus/reference/dr_summarise_cpue.md).
-BITS's no-oxygen stations (`HaulValidity` N) count as zeros, as in
+species but has no rate at any of its lengths is unknown for that
+species, not zero: it was counted but not measured (`SpeciesValidity` 4
+to 7), or its `SubsamplingFactor` was never submitted. It is left out of
+that species' mean, as a haul that gave no number is in
+[`dr_summarise_cpue()`](https://einarhjorleifsson.github.io/obus/reference/dr_summarise_cpue.md),
+and `n_unknown` counts these hauls: left out because of their catch,
+they make the mean over the rest too low. Where they are every haul that
+caught the species, there are no lengths, and so no rows. BITS's
+no-oxygen stations (`HaulValidity` N) count as zeros, as in
 [`dr_summarise_cpue()`](https://einarhjorleifsson.github.io/obus/reference/dr_summarise_cpue.md).
 
 **Classes wider than a centimetre.** Some countries recorded some
