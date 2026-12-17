@@ -23,7 +23,7 @@ dr_add_length_mid(data, d = lifecycle::deprecated())
   produced by
   [`dr_add_length_cm`](https://einarhjorleifsson.github.io/obus/reference/dr_add_length_cm.md)
   and as carried by
-  [`dr_hl_length`](https://einarhjorleifsson.github.io/obus/reference/dr_HL_length.md).
+  [`dr_hl_length`](https://einarhjorleifsson.github.io/obus/reference/dr_hl_length.md).
 
 - d:
 

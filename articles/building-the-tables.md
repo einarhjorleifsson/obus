@@ -6,9 +6,9 @@ tables from the DATRAS exchange records. It is for anyone who wants to
 check the method or build the same tables elsewhere.
 
 Two functions do the work,
-[`dr_hl_length()`](https://einarhjorleifsson.github.io/obus/reference/dr_HL_length.md)
+[`dr_hl_length()`](https://einarhjorleifsson.github.io/obus/reference/dr_hl_length.md)
 and
-[`dr_hl_summary()`](https://einarhjorleifsson.github.io/obus/reference/dr_HL_summary.md).
+[`dr_hl_summary()`](https://einarhjorleifsson.github.io/obus/reference/dr_hl_summary.md).
 The script `data-raw/DATASET_products.R` runs them on the whole archive.
 Every step is a [dplyr](https://dplyr.tidyverse.org) verb that runs
 inside DuckDB, and nothing is loaded into R until the result is written

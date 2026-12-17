@@ -26,7 +26,7 @@ dr_add_length_tl(
 
   A catch table (data frame or lazy table) with at least `Valid_Aphia`,
   `LengthType` and the column named by `length_col` – as produced by
-  [`dr_hl_length`](https://einarhjorleifsson.github.io/obus/reference/dr_HL_length.md)
+  [`dr_hl_length`](https://einarhjorleifsson.github.io/obus/reference/dr_hl_length.md)
   followed by
   [`dr_add_length_mid`](https://einarhjorleifsson.github.io/obus/reference/dr_add_length_mid.md).
 
@@ -87,4 +87,4 @@ first and pass `length_col = "length_cm_mid"`, which is the default.
 ## See also
 
 [`dr_add_predicted_weight`](https://einarhjorleifsson.github.io/obus/reference/dr_add_predicted_weight.md),
-[`dr_hl_length`](https://einarhjorleifsson.github.io/obus/reference/dr_HL_length.md)
+[`dr_hl_length`](https://einarhjorleifsson.github.io/obus/reference/dr_hl_length.md)

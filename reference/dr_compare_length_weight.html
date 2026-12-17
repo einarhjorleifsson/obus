@@ -56,8 +56,8 @@ a restatement."></head><body>
     <p>Cross-checks the length-weight prediction against the independent
 <em>measured</em> weight obus already carries. For each haul \(\times\)
 species the modelled total – \(\sum_{\mathrm{lengths}} n\_haul \cdot a
-\cdot L^{b}\), summed over <code><a href="dr_HL_length.html">dr_hl_length</a></code>'s rows – is compared
-with <code>w_haul</code> from <code><a href="dr_HL_summary.html">dr_hl_summary</a></code>, which derives from the
+\cdot L^{b}\), summed over <code><a href="dr_hl_length.html">dr_hl_length</a></code>'s rows – is compared
+with <code>w_haul</code> from <code><a href="dr_hl_summary.html">dr_hl_summary</a></code>, which derives from the
 reported <code>SpeciesCategoryWeight</code>. The two are computed from different
 fields by different routes, so their agreement is a genuine test rather than
 a restatement.</p>
@@ -73,13 +73,13 @@ a restatement.</p>
 
 
 <dl><dt id="arg-len">len<a class="anchor" aria-label="anchor" href="#arg-len"></a></dt>
-<dd><p>A length table from <code><a href="dr_HL_length.html">dr_hl_length</a></code> or
+<dd><p>A length table from <code><a href="dr_hl_length.html">dr_hl_length</a></code> or
 <code>dr_con("HL_length")</code>. Pre-filter (to one survey, year or species)
 before calling for a scoped comparison.</p></dd>
 
 
 <dt id="arg-smry">smry<a class="anchor" aria-label="anchor" href="#arg-smry"></a></dt>
-<dd><p>The matching haul summary from <code><a href="dr_HL_summary.html">dr_hl_summary</a></code> or
+<dd><p>The matching haul summary from <code><a href="dr_hl_summary.html">dr_hl_summary</a></code> or
 <code>dr_con("HL_summary")</code>, filtered the same way.</p></dd>
 
 
@@ -115,7 +115,7 @@ surveys' reported weight barely correlates with the length-reconstructed
 weight – and there is no principled way to pick a winner between two
 independent measurements. This function reports; it never edits either
 quantity.</p>
-<p><strong>Ambiguous groups are excluded, not summed.</strong> <code><a href="dr_HL_summary.html">dr_hl_summary</a></code>
+<p><strong>Ambiguous groups are excluded, not summed.</strong> <code><a href="dr_hl_summary.html">dr_hl_summary</a></code>
 is grained by <code>.id</code> \(\times\) <code>Valid_Aphia</code> \(\times\)
 <code>SpeciesValidity</code>, and where a group splits across record types the
 reported weight is often the same species-level total repeated rather than a
@@ -126,8 +126,8 @@ the result instead. Archive-wide this is about 0.05% of groups.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><code><a href="dr_add_predicted_weight.html">dr_add_predicted_weight</a></code>, <code><a href="dr_HL_length.html">dr_hl_length</a></code>,
-<code><a href="dr_HL_summary.html">dr_hl_summary</a></code></p></div>
+    <div class="dont-index"><p><code><a href="dr_add_predicted_weight.html">dr_add_predicted_weight</a></code>, <code><a href="dr_hl_length.html">dr_hl_length</a></code>,
+<code><a href="dr_hl_summary.html">dr_hl_summary</a></code></p></div>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

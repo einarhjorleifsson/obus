@@ -47,7 +47,13 @@ cpue, with an interval. Hauls that did not catch the species count as zero."></h
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">dr_summarise_cpue</span><span class="op">(</span><span class="va">data</span>, <span class="va">species</span>, <span class="va">...</span>, conf <span class="op">=</span> <span class="fl">0.95</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">dr_summarise_cpue</span><span class="op">(</span></span>
+<span>  <span class="va">data</span>,</span>
+<span>  <span class="va">species</span>,</span>
+<span>  <span class="va">...</span>,</span>
+<span>  conf <span class="op">=</span> <span class="fl">0.95</span>,</span>
+<span>  interval <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"normal"</span>, <span class="st">"bootstrap"</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -71,6 +77,10 @@ in memory. Usually <code>dr_con("HH")</code>, optionally filtered.</p></dd>
 <dt id="arg-conf">conf<a class="anchor" aria-label="anchor" href="#arg-conf"></a></dt>
 <dd><p>Confidence level of the interval.</p></dd>
 
+
+<dt id="arg-interval">interval<a class="anchor" aria-label="anchor" href="#arg-interval"></a></dt>
+<dd><p>Which interval: <code>"normal"</code> or <code>"bootstrap"</code> (see Details).</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -79,12 +89,31 @@ in memory. Usually <code>dr_con("HH")</code>, optionally filtered.</p></dd>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The interval is the normal approximation, <code>cpue +- z * se</code>, floored at
-zero. Catch per haul is skewed, so it is a rough guide at few hauls and for
-a rare species, where it is wide and its lower end is often zero; it is
-computed from counts and sums so that lazy and in-memory input agree
-exactly. A haul whose hourly rate is unknown (a missing or non-positive
-haul duration) is left out of the mean, not counted as zero.</p>
+    <p><strong>The interval.</strong> <code>interval</code> chooses between two:</p><ul><li><p><code>"normal"</code>, the default: <code>cpue +- z * se</code>, floored at zero, computed from
+counts and sums. Catch per haul is skewed, so at few hauls and for a rare
+species the interval is symmetric where the data are not, and its lower
+end is often set by the floor rather than by the data.</p></li>
+<li><p><code>"bootstrap"</code>: the percentile interval of the mean over 2000 resamples of
+the hauls in the mean (those with a known rate). It follows the skew, and
+its lower end stays above zero where enough hauls caught the species. It
+needs each haul's rate in R, so the hauls that caught the species are
+collected from the database; those that did not need only to be counted.
+Every group is resampled from the same fixed seed, so a group's interval
+depends only on its own hauls: not on what else is in the call, nor on
+the session's random state, which is left as it was.</p></li>
+</ul><p>Both treat the hauls in a group as independent draws, not as the survey's
+design (strata, rectangles), and neither is reliable at a handful of hauls.
+With fewer than two hauls in the mean both are <code>NA</code>; where none of them
+caught the species both are zero.</p>
+<p><strong>Which hauls enter the mean.</strong> A haul enters if its hourly rate is
+defined, and that is decided by the haul, never by its catch: it needs a
+positive <code>HaulDuration</code>, or <code>DataType</code> C, which reports the rate itself
+(see <code><a href="dr_add_catch.html">dr_add_catch()</a></code>). Any other haul with a missing or non-positive
+duration is left out whether or not it caught the species; <code>n_hauls</code> still
+counts it.</p>
+<p>BITS's no-oxygen stations (<code>HaulValidity</code> N) are recorded as zero catches,
+towed or not, and count as zeros, as in ICES's BITS index. Filter <code>data</code> on
+<code>HaulValidity</code> to leave them out.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -97,6 +126,11 @@ haul duration) is left out of the mean, not counted as zero.</p>
 <span class="r-in"><span><span class="fu"><a href="dr_con.html">dr_con</a></span><span class="op">(</span><span class="st">"HH"</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
 <span class="r-in"><span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">Survey</span> <span class="op">==</span> <span class="st">"NS-IBTS"</span>, <span class="va">Quarter</span> <span class="op">==</span> <span class="fl">1L</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
 <span class="r-in"><span>  <span class="fu">dr_summarise_cpue</span><span class="op">(</span><span class="st">"Gadus morhua"</span>, <span class="va">Year</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># an interval that follows the skew of catch per haul</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="dr_con.html">dr_con</a></span><span class="op">(</span><span class="st">"HH"</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">Survey</span> <span class="op">==</span> <span class="st">"NS-IBTS"</span>, <span class="va">Quarter</span> <span class="op">==</span> <span class="fl">1L</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>  <span class="fu">dr_summarise_cpue</span><span class="op">(</span><span class="st">"Gadus morhua"</span>, <span class="va">Year</span>, interval <span class="op">=</span> <span class="st">"bootstrap"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 </code></pre></div>
     </div>

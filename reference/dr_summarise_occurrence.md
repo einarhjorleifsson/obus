@@ -43,6 +43,12 @@ A tibble with the grouping columns, `latin`, `n_hauls`, `n_present`,
 The interval is Wilson's, which behaves at shares near 0 and 1 and at
 small numbers of hauls where the usual normal interval does not.
 
+Whether a species was caught needs no haul duration, so every haul in
+`data` counts, whatever its `HaulDuration`. BITS's no-oxygen stations
+(`HaulValidity` N) are recorded as zero catches, towed or not, and count
+as hauls without the species, as in ICES's BITS index. Filter `data` on
+`HaulValidity` to leave them out.
+
 ## See also
 
 [`dr_add_catch()`](https://einarhjorleifsson.github.io/obus/reference/dr_add_catch.md)

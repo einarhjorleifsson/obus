@@ -55,7 +55,7 @@ dr_con(table, path = DR_WEB, quiet = TRUE, type = lifecycle::deprecated())
       they survive a spot check and still double-count: dropping
       `SpeciesValidity` alone leaves 15 duplicated rows, and dropping
       `accuracy` alone leaves 15. See
-      [`dr_hl_length`](https://einarhjorleifsson.github.io/obus/reference/dr_HL_length.md).
+      [`dr_hl_length`](https://einarhjorleifsson.github.io/obus/reference/dr_hl_length.md).
 
   `"HL_summary"`
 
@@ -69,7 +69,7 @@ dr_con(table, path = DR_WEB, quiet = TRUE, type = lifecycle::deprecated())
       almost always repeated on every record and is taken once, as
       [`dr_add_catch`](https://einarhjorleifsson.github.io/obus/reference/dr_add_catch.md)
       does. Filtering to `"1"` instead would discard 20.3\\ See
-      [`dr_hl_summary`](https://einarhjorleifsson.github.io/obus/reference/dr_HL_summary.md).
+      [`dr_hl_summary`](https://einarhjorleifsson.github.io/obus/reference/dr_hl_summary.md).
 
   `"hl_flag"`
 
@@ -136,7 +136,7 @@ cells, 0 disagreeing by half a fish or more, max gap 2.9e-11, and no
 cell present in one and missing from the other. The single divergence is
 23,856 cells (0.18 percent) where `SubsamplingFactor` was never
 submitted: DATRAS assumes 1, obus returns `NA`. See
-[`dr_hl_length`](https://einarhjorleifsson.github.io/obus/reference/dr_HL_length.md).
+[`dr_hl_length`](https://einarhjorleifsson.github.io/obus/reference/dr_hl_length.md).
 
 The analysis layer is **not lossless**. 13,957,390 of 14,001,605
 `HL_length` rows (99.68 percent) come from exactly one raw HL row, but
@@ -146,7 +146,7 @@ grain too: `SubsampledNumber`, `SubsampleWeight`, `SpeciesCodeType`,
 per-category `SpeciesCategoryWeight` (`w_haul` is summed to the
 species), and sex-specific weight, which is not recoverable in general –
 a property of the source data, not of the split. See
-[`dr_hl_summary`](https://einarhjorleifsson.github.io/obus/reference/dr_HL_summary.md).
+[`dr_hl_summary`](https://einarhjorleifsson.github.io/obus/reference/dr_hl_summary.md).
 
 So: length spectra, numbers and biomass per haul, CPUE, stratified
 indices, species composition – the analysis layer is a complete

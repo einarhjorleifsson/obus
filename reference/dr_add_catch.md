@@ -19,7 +19,9 @@ dr_add_catch(data, species, zeros = c("hauls", "reported"))
 
   Hauls: one row per haul, with `.id` (see
   [`dr_add_id()`](https://einarhjorleifsson.github.io/obus/reference/dr_add_id.md));
-  lazy or in memory. Usually `dr_con("HH")`, optionally filtered.
+  lazy or in memory. Usually `dr_con("HH")`, optionally filtered. The
+  haul's `DataType` and `HaulDuration` are read from `dr_con("HH")` by
+  `.id`, so `data` need not carry them.
 
 - species:
 
@@ -38,9 +40,10 @@ dr_add_catch(data, species, zeros = c("hauls", "reported"))
 `data` with one row per haul and species, and added columns
 `Valid_Aphia`, `latin`, the catch measures `n_totalnumber`,
 `n_totalnumber_hour`, `n_haul`, `w_haul`, `w_hour` (as in
-[`dr_hl_summary()`](https://einarhjorleifsson.github.io/obus/reference/dr_HL_summary.md)),
-and `present`: `TRUE` where the species has a record in the haul. Lazy
-if `data` was lazy, in memory otherwise.
+[`dr_hl_summary()`](https://einarhjorleifsson.github.io/obus/reference/dr_hl_summary.md);
+zero where the species has no record, missing where the measure is not
+defined on that haul), and `present`: `TRUE` where the species has a
+record in the haul. Lazy if `data` was lazy, in memory otherwise.
 
 ## Details
 
@@ -71,6 +74,17 @@ always repeat one species total on every record, so a value that is the
 same on each record is taken once; values that differ are summed. A
 total reported as missing in every record stays missing rather than
 becoming zero.
+
+**A zero only where a catch could have been measured.** A species with
+no record gets zero in a measure wherever that measure is defined for a
+species that was caught, and stays missing where it is not, by
+`HL_summary`'s own rules. A rate per hour needs a positive
+`HaulDuration` to divide by, except where `DataType` is C, which reports
+the rate itself. A C haul's numbers and weight per haul need a positive
+duration to multiply by. `n_haul`, from the length rows, is defined for
+`DataType` R, P and S, and for C with a positive duration. So whether a
+haul has a value never depends on whether the species was caught.
+`present` needs no duration and is never missing.
 
 ## See also
 

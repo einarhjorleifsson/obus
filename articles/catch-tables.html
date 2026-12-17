@@ -798,11 +798,11 @@
 <span><span class="co">#&gt; 1     0</span></span></code></pre></div>
 </div>
 <p>Each of the eight fields separates real counts somewhere: one haul can measure a species under two <code>LengthType</code>s, or hold berried and unstaged records at the same length. Any coarser question therefore sums <code>n_haul</code>. Keeping <code>LengthType</code> has one cost: a length series submitted twice under two <code>LengthType</code> codes stays as two counts.</p>
-<p><code><a href="../reference/dr_HL_collapse.html">dr_hl_collapse()</a></code> sums fields away on request, on disk or in memory:</p>
+<p><code><a href="../reference/dr_hl_collapse.html">dr_hl_collapse()</a></code> sums fields away on request, on disk or in memory:</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/dr_con.html">dr_con</a></span><span class="op">(</span><span class="st">"HL_length"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="../reference/dr_HL_collapse.html">dr_hl_collapse</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"SpeciesSex"</span>, <span class="st">"DevelopmentStage"</span>, <span class="st">"SpeciesValidity"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<span>  <span class="fu"><a href="../reference/dr_hl_collapse.html">dr_hl_collapse</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"SpeciesSex"</span>, <span class="st">"DevelopmentStage"</span>, <span class="st">"SpeciesValidity"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 </div>
 <p>It keeps two guards that a plain <code><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">group_by()</a></code> loses. A group whose raised counts are all <code>NA</code> stays <code>NA</code>, where R would give <code>0</code> and SQL <code>NULL</code>. And <code>n_measured</code> stays <code>NA</code> under <code>DataType</code> C. It refuses to sum across <code>accuracy</code> or <code>LengthType</code> where a group mixes them, and names the group; <code>{DATRAS}</code>’s <code><a href="https://rdrr.io/pkg/DATRAS/man/DATRAS-internal.html" class="external-link">addSpectrum()</a></code> collapses a mixed <code>LengthCode</code> to the coarsest with a warning.</p>
 </section><section class="level2"><h3 id="which-table-for-which-job">Which table for which job<a class="anchor" aria-label="anchor" href="#which-table-for-which-job"></a>
@@ -889,11 +889,11 @@
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/summarise.html" class="external-link">summarise</a></span><span class="op">(</span>n_hour <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">n_hour</span>, na.rm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>, .groups <span class="op">=</span> <span class="st">"drop"</span><span class="op">)</span></span>
 <span><span class="va">cpuel_like</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fl">3</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/compute.html" class="external-link">collect</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co">#&gt; # A tibble: 3 × 4</span></span>
-<span><span class="co">#&gt;   .id                                 Valid_Aphia length_mm    n_hour</span></span>
-<span><span class="co">#&gt;   &lt;chr&gt;                                     &lt;int&gt;     &lt;int&gt;     &lt;dbl&gt;</span></span>
-<span><span class="co">#&gt; 1 NS-IBTS:2023:1:NO:58G2:GOV:60048:48      126437       330 63.444   </span></span>
-<span><span class="co">#&gt; 2 NS-IBTS:2023:1:NO:58G2:GOV:60049:49      140270        95  3.411158</span></span>
-<span><span class="co">#&gt; 3 NS-IBTS:2023:1:NO:58G2:GOV:60049:49      126426       150  9.473684</span></span></code></pre></div>
+<span><span class="co">#&gt;   .id                                 Valid_Aphia length_mm  n_hour</span></span>
+<span><span class="co">#&gt;   &lt;chr&gt;                                     &lt;int&gt;     &lt;int&gt;   &lt;dbl&gt;</span></span>
+<span><span class="co">#&gt; 1 NS-IBTS:2023:1:NO:58G2:GOV:60017:17      126438       440 12.1056</span></span>
+<span><span class="co">#&gt; 2 NS-IBTS:2023:1:NO:58G2:GOV:60017:17      126417       280 14.6724</span></span>
+<span><span class="co">#&gt; 3 NS-IBTS:2023:1:DK:26D4:GOV:13:4          127082       300  4</span></span></code></pre></div>
 </div>
 <p>The comparison below takes every non-zero CPUEL record and looks for the same haul, species and length in <code>HL_length</code>. It uses valid hauls whose six-field CPUEL key names exactly one haul, and years up to the last one CPUEL covers for each survey. Each calculation batch (<code>Cal_DateID</code>) is compared on its own.</p>
 <div class="cell">

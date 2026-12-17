@@ -89,7 +89,7 @@ measured (2026-09-09), and the four-field <code>.id</code> x
 9,581 of 14,001,605 rows. The near misses are the real trap, since
 they survive a spot check and still double-count: dropping
 <code>SpeciesValidity</code> alone leaves 15 duplicated rows, and dropping
-<code>accuracy</code> alone leaves 15. See <code><a href="dr_HL_length.html">dr_hl_length</a></code>.</p></dd>
+<code>accuracy</code> alone leaves 15. See <code><a href="dr_hl_length.html">dr_hl_length</a></code>.</p></dd>
 
 <dt><code>"HL_summary"</code></dt>
 <dd><p>One row per <code>.id</code> x <code>Valid_Aphia</code> x
@@ -102,7 +102,7 @@ Aggregating over it needs a rule per column: the length-derived
 <code>w_haul</code> and their per-hour forms) is almost always repeated on
 every record and is taken once, as <code><a href="dr_add_catch.html">dr_add_catch</a></code> does.
 Filtering to <code>"1"</code> instead would discard 20.3\<!-- % of the records. -->
-See <code><a href="dr_HL_summary.html">dr_hl_summary</a></code>.</p></dd>
+See <code><a href="dr_hl_summary.html">dr_hl_summary</a></code>.</p></dd>
 
 <dt><code>"hl_flag"</code></dt>
 <dd><p>One row per <code>.id</code> x <code>Valid_Aphia</code> x
@@ -171,7 +171,7 @@ haul x species x length cells, 0 disagreeing by half a fish or more, max gap
 2.9e-11, and no cell present in one and missing from the other. The single
 divergence is 23,856 cells (0.18 percent) where <code>SubsamplingFactor</code> was
 never submitted: DATRAS assumes 1, obus returns <code>NA</code>. See
-<code><a href="dr_HL_length.html">dr_hl_length</a></code>.</p>
+<code><a href="dr_hl_length.html">dr_hl_length</a></code>.</p>
 <p>The analysis layer is <strong>not lossless</strong>. 13,957,390 of 14,001,605
 <code>HL_length</code> rows (99.68 percent) come from exactly one raw HL row, but
 44,215 aggregate several – and there <code>SubsamplingFactor</code> (42,089 rows)
@@ -180,7 +180,7 @@ grain too: <code>SubsampledNumber</code>, <code>SubsampleWeight</code>,
 <code>SpeciesCodeType</code>, per-category <code>SpeciesCategoryWeight</code>
 (<code>w_haul</code> is summed to the species), and sex-specific weight, which is
 not recoverable in general – a property of the source data, not of the
-split. See <code><a href="dr_HL_summary.html">dr_hl_summary</a></code>.</p>
+split. See <code><a href="dr_hl_summary.html">dr_hl_summary</a></code>.</p>
 <p>So: length spectra, numbers and biomass per haul, CPUE, stratified indices,
 species composition – the analysis layer is a complete substitute for raw
 HL, demonstrated by running the DATRAS/DATRASextra downstream stack on it

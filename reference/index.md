@@ -32,23 +32,23 @@
 
 ## Build the catch tables
 
-- [`dr_hl_length()`](https://einarhjorleifsson.github.io/obus/reference/dr_HL_length.md)
+- [`dr_hl_length()`](https://einarhjorleifsson.github.io/obus/reference/dr_hl_length.md)
   : Length-frequency catch table from HH and HL
-- [`dr_hl_summary()`](https://einarhjorleifsson.github.io/obus/reference/dr_HL_summary.md)
+- [`dr_hl_summary()`](https://einarhjorleifsson.github.io/obus/reference/dr_hl_summary.md)
   : Haul x species catch summary from HH and HL
-- [`dr_hl_collapse()`](https://einarhjorleifsson.github.io/obus/reference/dr_HL_collapse.md)
+- [`dr_hl_collapse()`](https://einarhjorleifsson.github.io/obus/reference/dr_hl_collapse.md)
   : Collapse dimensions out of the length-frequency catch table
 
 ## Summarise and draw
 
-- [`dr_summarise_cpue()`](https://einarhjorleifsson.github.io/obus/reference/dr_summarise_cpue.md)
-  : Catch per hour: the mean number of fish per haul, zeros included
 - [`dr_summarise_hauls()`](https://einarhjorleifsson.github.io/obus/reference/dr_summarise_hauls.md)
   : Count the hauls
-- [`dr_summarise_length()`](https://einarhjorleifsson.github.io/obus/reference/dr_summarise_length.md)
-  : Numbers at length: the mean number per haul in each length class
 - [`dr_summarise_occurrence()`](https://einarhjorleifsson.github.io/obus/reference/dr_summarise_occurrence.md)
   : Probability of capture: the share of hauls that caught a species
+- [`dr_summarise_cpue()`](https://einarhjorleifsson.github.io/obus/reference/dr_summarise_cpue.md)
+  : Catch per hour: the mean number of fish per haul, zeros included
+- [`dr_summarise_length()`](https://einarhjorleifsson.github.io/obus/reference/dr_summarise_length.md)
+  : Numbers at length: the mean number per haul in each length class
 - [`autoplot(`*`<dr_summary>`*`)`](https://einarhjorleifsson.github.io/obus/reference/autoplot.dr_summary.md)
   : Draw a summary
 
@@ -60,6 +60,17 @@
   : Predict individual and catch weight from length
 - [`dr_compare_length_weight()`](https://einarhjorleifsson.github.io/obus/reference/dr_compare_length_weight.md)
   : Compare modelled catch weight against the measured catch weight
+
+## Check the data
+
+- [`dr_check_positions()`](https://einarhjorleifsson.github.io/obus/reference/dr_check_positions.md)
+  : Check haul positions: missing, or copied from the shoot position
+- [`dr_check_units()`](https://einarhjorleifsson.github.io/obus/reference/dr_check_units.md)
+  : Check units: lengths and catch weights reported on another scale
+- [`dr_check_weights()`](https://einarhjorleifsson.github.io/obus/reference/dr_check_weights.md)
+  : Check catch weights against the weight their lengths predict
+- [`dr_summarise_checks()`](https://einarhjorleifsson.github.io/obus/reference/dr_summarise_checks.md)
+  : Summarise checks: how many tested, how many failed, and the share
 
 ## Interoperate with DATRAS
 

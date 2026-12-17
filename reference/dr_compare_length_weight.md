@@ -4,9 +4,9 @@ Cross-checks the length-weight prediction against the independent
 *measured* weight obus already carries. For each haul \\\times\\ species
 the modelled total – \\\sum\_{\mathrm{lengths}} n\\haul \cdot a \cdot
 L^{b}\\, summed over
-[`dr_hl_length`](https://einarhjorleifsson.github.io/obus/reference/dr_HL_length.md)'s
+[`dr_hl_length`](https://einarhjorleifsson.github.io/obus/reference/dr_hl_length.md)'s
 rows – is compared with `w_haul` from
-[`dr_hl_summary`](https://einarhjorleifsson.github.io/obus/reference/dr_HL_summary.md),
+[`dr_hl_summary`](https://einarhjorleifsson.github.io/obus/reference/dr_hl_summary.md),
 which derives from the reported `SpeciesCategoryWeight`. The two are
 computed from different fields by different routes, so their agreement
 is a genuine test rather than a restatement.
@@ -22,14 +22,14 @@ dr_compare_length_weight(len, smry, lw = NULL, tol = 0.25, flag = FALSE)
 - len:
 
   A length table from
-  [`dr_hl_length`](https://einarhjorleifsson.github.io/obus/reference/dr_HL_length.md)
+  [`dr_hl_length`](https://einarhjorleifsson.github.io/obus/reference/dr_hl_length.md)
   or `dr_con("HL_length")`. Pre-filter (to one survey, year or species)
   before calling for a scoped comparison.
 
 - smry:
 
   The matching haul summary from
-  [`dr_hl_summary`](https://einarhjorleifsson.github.io/obus/reference/dr_HL_summary.md)
+  [`dr_hl_summary`](https://einarhjorleifsson.github.io/obus/reference/dr_hl_summary.md)
   or `dr_con("HL_summary")`, filtered the same way.
 
 - lw:
@@ -65,7 +65,7 @@ independent measurements. This function reports; it never edits either
 quantity.
 
 **Ambiguous groups are excluded, not summed.**
-[`dr_hl_summary`](https://einarhjorleifsson.github.io/obus/reference/dr_HL_summary.md)
+[`dr_hl_summary`](https://einarhjorleifsson.github.io/obus/reference/dr_hl_summary.md)
 is grained by `.id` \\\times\\ `Valid_Aphia` \\\times\\
 `SpeciesValidity`, and where a group splits across record types the
 reported weight is often the same species-level total repeated rather
@@ -78,5 +78,5 @@ comparison and counted in the result instead. Archive-wide this is about
 ## See also
 
 [`dr_add_predicted_weight`](https://einarhjorleifsson.github.io/obus/reference/dr_add_predicted_weight.md),
-[`dr_hl_length`](https://einarhjorleifsson.github.io/obus/reference/dr_HL_length.md),
-[`dr_hl_summary`](https://einarhjorleifsson.github.io/obus/reference/dr_HL_summary.md)
+[`dr_hl_length`](https://einarhjorleifsson.github.io/obus/reference/dr_hl_length.md),
+[`dr_hl_summary`](https://einarhjorleifsson.github.io/obus/reference/dr_hl_summary.md)

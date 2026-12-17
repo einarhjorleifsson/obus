@@ -50,7 +50,7 @@ This is the length-frequency figure, per haul.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">dr_summarise_length</span><span class="op">(</span><span class="va">data</span>, <span class="va">species</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">dr_summarise_length</span><span class="op">(</span><span class="va">data</span>, <span class="va">species</span>, <span class="va">...</span>, coarse <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"keep"</span>, <span class="st">"spread"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -70,11 +70,19 @@ in memory. Usually <code>dr_con("HH")</code>, optionally filtered.</p></dd>
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Columns to group by, as in <code><a href="dr_summarise_hauls.html">dr_summarise_hauls()</a></code>.</p></dd>
 
+
+<dt id="arg-coarse">coarse<a class="anchor" aria-label="anchor" href="#arg-coarse"></a></dt>
+<dd><p>What to do with length classes wider than 1 cm: <code>"keep"</code>
+them at their lower boundary, or <code>"spread"</code> their numbers evenly over the
+1 cm classes they cover (see Details).</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A tibble with the grouping columns, <code>latin</code>, <code>length_cm</code>, <code>n_hauls</code>
-(the hauls in the group) and <code>n_hour</code> (mean number per hour per haul).</p>
+(the hauls in the group, including any left out of the mean) and
+<code>n_hour</code> (mean number per hour per haul); with <code>coarse = "spread"</code>, also
+<code>share_spread</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -83,7 +91,31 @@ centimetres (10 means 10 to 11 cm), as ICES defines <code>LengthClass</code>, so
 bar drawn at it starts where the class starts. Surveys that record finer
 classes (half centimetres, millimetres) are merged to whole centimetres, so
 they can be compared. Length classes with no fish in a group have no
-row. Numbers come from <code><a href="dr_HL_length.html">dr_hl_length()</a></code>'s published table, <code>HL_length</code>.</p>
+row. Numbers come from <code><a href="dr_hl_length.html">dr_hl_length()</a></code>'s published table, <code>HL_length</code>.</p>
+<p><strong>Which hauls enter the mean.</strong> A haul enters if a rate at length is
+defined on it, and that is decided by the haul, never by its catch:
+<code>DataType</code> C reports the rate itself, and R, P and S give one with a
+positive <code>HaulDuration</code>. Any other haul is left out whether or not it
+caught the species; <code>n_hauls</code> still counts it. A haul that caught the
+species but has no rate at any of its lengths (a <code>SubsamplingFactor</code> never
+submitted) is unknown for that species, not zero, and is left out of that
+species' mean, as a record with no value is in <code><a href="dr_summarise_cpue.html">dr_summarise_cpue()</a></code>.
+BITS's no-oxygen stations (<code>HaulValidity</code> N) count as zeros, as in
+<code><a href="dr_summarise_cpue.html">dr_summarise_cpue()</a></code>.</p>
+<p><strong>Classes wider than a centimetre.</strong> Some countries recorded some species in
+5 cm classes in some years. By default (<code>coarse = "keep"</code>) such a class stays
+at its lower boundary, so where other countries in the same group record
+1 cm classes, every fifth class carries the coarse totals: a comb that is
+the recording, not the fish. <code>coarse = "spread"</code> divides each coarse class's
+numbers evenly over the 1 cm classes it covers, which assumes the fish are
+spread evenly within it. That is an assumption made for display, not a
+measurement, and the result says where it was made: a column,
+<code>share_spread</code>, gives the share of each row's <code>n_hour</code> that came from a
+spread class (0 where all of it was measured at 1 cm or finer), and
+<code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">ggplot2::autoplot()</a></code> notes it in a caption. Totals per group do not change.
+Work that depends on the lengths themselves, such as growth, should treat
+the coarse classes on their own terms; <code><a href="dr_hl_collapse.html">dr_hl_collapse()</a></code> refuses to merge
+classes of different widths.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -96,6 +128,11 @@ row. Numbers come from <code><a href="dr_HL_length.html">dr_hl_length()</a></cod
 <span class="r-in"><span><span class="fu"><a href="dr_con.html">dr_con</a></span><span class="op">(</span><span class="st">"HH"</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
 <span class="r-in"><span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">Survey</span> <span class="op">==</span> <span class="st">"NS-IBTS"</span>, <span class="va">Quarter</span> <span class="op">==</span> <span class="fl">1L</span>, <span class="va">Year</span> <span class="op">&gt;</span> <span class="fl">2015</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
 <span class="r-in"><span>  <span class="fu">dr_summarise_length</span><span class="op">(</span><span class="st">"Gadus morhua"</span>, <span class="va">Year</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># the years when some countries measured cod in 5 cm classes</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="dr_con.html">dr_con</a></span><span class="op">(</span><span class="st">"HH"</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">Survey</span> <span class="op">==</span> <span class="st">"NS-IBTS"</span>, <span class="va">Quarter</span> <span class="op">==</span> <span class="fl">1L</span>, <span class="va">Year</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fl">1975</span><span class="op">:</span><span class="fl">1980</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>  <span class="fu">dr_summarise_length</span><span class="op">(</span><span class="st">"Gadus morhua"</span>, <span class="va">Year</span>, coarse <span class="op">=</span> <span class="st">"spread"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 </code></pre></div>
     </div>

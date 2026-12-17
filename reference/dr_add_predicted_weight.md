@@ -81,7 +81,7 @@ Predicted weight is in GRAMS, following the FishBase convention
 \\W(\mathrm{g}) = a \cdot L(\mathrm{cm})^b\\, so the length column must
 be in centimetres. Where a per-length count is present (`n_haul` and/or
 `n_hour`, as on
-[`dr_hl_length`](https://einarhjorleifsson.github.io/obus/reference/dr_HL_length.md))
+[`dr_hl_length`](https://einarhjorleifsson.github.io/obus/reference/dr_hl_length.md))
 the corresponding predicted catch weights are added by multiplication.
 
 Species with no resolved coefficient keep `NA` and therefore predict
@@ -114,5 +114,5 @@ the species where a traced factor exists. The full pipeline is
 ## See also
 
 [`dr_compare_length_weight`](https://einarhjorleifsson.github.io/obus/reference/dr_compare_length_weight.md),
-[`dr_hl_length`](https://einarhjorleifsson.github.io/obus/reference/dr_HL_length.md),
+[`dr_hl_length`](https://einarhjorleifsson.github.io/obus/reference/dr_hl_length.md),
 [`dr_add_length_tl`](https://einarhjorleifsson.github.io/obus/reference/dr_add_length_tl.md)

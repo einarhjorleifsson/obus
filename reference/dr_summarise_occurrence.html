@@ -87,6 +87,11 @@ in memory. Usually <code>dr_con("HH")</code>, optionally filtered.</p></dd>
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The interval is Wilson's, which behaves at shares near 0 and 1 and at small
 numbers of hauls where the usual normal interval does not.</p>
+<p>Whether a species was caught needs no haul duration, so every haul in
+<code>data</code> counts, whatever its <code>HaulDuration</code>. BITS's no-oxygen stations
+(<code>HaulValidity</code> N) are recorded as zero catches, towed or not, and count as
+hauls without the species, as in ICES's BITS index. Filter <code>data</code> on
+<code>HaulValidity</code> to leave them out.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

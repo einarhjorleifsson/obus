@@ -7,7 +7,13 @@ zero.
 ## Usage
 
 ``` r
-dr_summarise_cpue(data, species, ..., conf = 0.95)
+dr_summarise_cpue(
+  data,
+  species,
+  ...,
+  conf = 0.95,
+  interval = c("normal", "bootstrap")
+)
 ```
 
 ## Arguments
@@ -32,6 +38,10 @@ dr_summarise_cpue(data, species, ..., conf = 0.95)
 
   Confidence level of the interval.
 
+- interval:
+
+  Which interval: `"normal"` or `"bootstrap"` (see Details).
+
 ## Value
 
 A tibble with the grouping columns, `latin`, `n_hauls`, `cpue` (numbers
@@ -39,12 +49,38 @@ per hour), `lower` and `upper`.
 
 ## Details
 
-The interval is the normal approximation, `cpue +- z * se`, floored at
-zero. Catch per haul is skewed, so it is a rough guide at few hauls and
-for a rare species, where it is wide and its lower end is often zero; it
-is computed from counts and sums so that lazy and in-memory input agree
-exactly. A haul whose hourly rate is unknown (a missing or non-positive
-haul duration) is left out of the mean, not counted as zero.
+**The interval.** `interval` chooses between two:
+
+- `"normal"`, the default: `cpue +- z * se`, floored at zero, computed
+  from counts and sums. Catch per haul is skewed, so at few hauls and
+  for a rare species the interval is symmetric where the data are not,
+  and its lower end is often set by the floor rather than by the data.
+
+- `"bootstrap"`: the percentile interval of the mean over 2000 resamples
+  of the hauls in the mean (those with a known rate). It follows the
+  skew, and its lower end stays above zero where enough hauls caught the
+  species. It needs each haul's rate in R, so the hauls that caught the
+  species are collected from the database; those that did not need only
+  to be counted. Every group is resampled from the same fixed seed, so a
+  group's interval depends only on its own hauls: not on what else is in
+  the call, nor on the session's random state, which is left as it was.
+
+Both treat the hauls in a group as independent draws, not as the
+survey's design (strata, rectangles), and neither is reliable at a
+handful of hauls. With fewer than two hauls in the mean both are `NA`;
+where none of them caught the species both are zero.
+
+**Which hauls enter the mean.** A haul enters if its hourly rate is
+defined, and that is decided by the haul, never by its catch: it needs a
+positive `HaulDuration`, or `DataType` C, which reports the rate itself
+(see
+[`dr_add_catch()`](https://einarhjorleifsson.github.io/obus/reference/dr_add_catch.md)).
+Any other haul with a missing or non-positive duration is left out
+whether or not it caught the species; `n_hauls` still counts it.
+
+BITS's no-oxygen stations (`HaulValidity` N) are recorded as zero
+catches, towed or not, and count as zeros, as in ICES's BITS index.
+Filter `data` on `HaulValidity` to leave them out.
 
 ## See also
 
@@ -58,5 +94,10 @@ if (FALSE) { # \dontrun{
 dr_con("HH") |>
   dplyr::filter(Survey == "NS-IBTS", Quarter == 1L) |>
   dr_summarise_cpue("Gadus morhua", Year)
+
+# an interval that follows the skew of catch per haul
+dr_con("HH") |>
+  dplyr::filter(Survey == "NS-IBTS", Quarter == 1L) |>
+  dr_summarise_cpue("Gadus morhua", Year, interval = "bootstrap")
 } # }
 ```

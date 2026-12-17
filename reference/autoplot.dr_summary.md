@@ -3,9 +3,10 @@
 Draws the result of
 [`dr_summarise_hauls()`](https://einarhjorleifsson.github.io/obus/reference/dr_summarise_hauls.md),
 [`dr_summarise_occurrence()`](https://einarhjorleifsson.github.io/obus/reference/dr_summarise_occurrence.md),
-[`dr_summarise_cpue()`](https://einarhjorleifsson.github.io/obus/reference/dr_summarise_cpue.md)
-or
+[`dr_summarise_cpue()`](https://einarhjorleifsson.github.io/obus/reference/dr_summarise_cpue.md),
 [`dr_summarise_length()`](https://einarhjorleifsson.github.io/obus/reference/dr_summarise_length.md)
+or
+[`dr_summarise_checks()`](https://einarhjorleifsson.github.io/obus/reference/dr_summarise_checks.md)
 as a ggplot, which you can add to as usual.
 
 ## Usage
@@ -71,7 +72,10 @@ figures compare. A tile rests on however many hauls it holds, which the
 summary reports in `n_hauls` if you want to filter on it. For
 [`dr_summarise_length()`](https://einarhjorleifsson.github.io/obus/reference/dr_summarise_length.md)
 the x-axis is the length class and the first grouping column is the
-colour.
+colour. For
+[`dr_summarise_checks()`](https://einarhjorleifsson.github.io/obus/reference/dr_summarise_checks.md)
+the statistic is the share that failed, each check is a panel, and a
+group where nothing was tested is left blank.
 
 ## Examples
 

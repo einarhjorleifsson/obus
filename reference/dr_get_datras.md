@@ -52,7 +52,7 @@ dr_get_datras(
 
   Character vector of `HaulValidity` codes to retain, e.g. `"V"`. `NULL`
   (default) retains every haul, matching
-  [`dr_hl_length`](https://einarhjorleifsson.github.io/obus/reference/dr_HL_length.md);
+  [`dr_hl_length`](https://einarhjorleifsson.github.io/obus/reference/dr_hl_length.md);
   obus does not filter unless asked.
 
 - stdspec:
