@@ -38,8 +38,8 @@ hundredfold too low shows as 100. `pass` is `FALSE` where it is more
 than `ratio` either way. Summarised by survey, country, quarter and year
 with
 [`dr_summarise_checks()`](https://einarhjorleifsson.github.io/obus/reference/dr_summarise_checks.md),
-a median near 10, 100 or 1000 names a unit error (data-issues register,
-entry B6).
+a median near 10, 100 or 1000 names a unit error (entry B6 of the
+data-issues register, an appendix of the book that accompanies obus).
 
 The comparison is the one
 [`dr_compare_length_weight()`](https://einarhjorleifsson.github.io/obus/reference/dr_compare_length_weight.md)

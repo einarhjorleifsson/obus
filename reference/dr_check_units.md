@@ -73,9 +73,9 @@ Three codes, each one row per submission and species:
 
 The two length codes fail beyond `ratio` either way. Read together:
 
-- both length codes fail: a length unit (data-issues register, entry
-  B11), the lengths and the weights agreeing that the lengths are off by
-  the same factor;
+- both length codes fail: a length unit (entry B11 of the data-issues
+  register, an appendix of the book that accompanies obus), the lengths
+  and the weights agreeing that the lengths are off by the same factor;
 
 - `WGT_UNIT` fails: a weight unit (entry B6). Through the power 1/b a
   tenfold or hundredfold weight moves `LEN_UNIT_WEIGHT` by less than the

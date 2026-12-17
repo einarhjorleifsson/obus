@@ -63,8 +63,21 @@
 
 ## Check the data
 
+- [`dr_check_coverage()`](https://einarhjorleifsson.github.io/obus/reference/dr_check_coverage.md)
+  : Check coverage: a whole submission with no catch records
+- [`dr_check_dependencies()`](https://einarhjorleifsson.github.io/obus/reference/dr_check_dependencies.md)
+  : Check dependencies between the fields of a record
+- [`dr_check_keys()`](https://einarhjorleifsson.github.io/obus/reference/dr_check_keys.md)
+  : Check keys: a length class written twice
+- [`dr_check_links()`](https://einarhjorleifsson.github.io/obus/reference/dr_check_links.md)
+  : Check links: every length and age record names a haul
 - [`dr_check_positions()`](https://einarhjorleifsson.github.io/obus/reference/dr_check_positions.md)
   : Check haul positions: missing, or copied from the shoot position
+- [`dr_check_ranges()`](https://einarhjorleifsson.github.io/obus/reference/dr_check_ranges.md)
+  : Check values against the range declared for their field
+- [`dr_check_taxa()`](https://einarhjorleifsson.github.io/obus/reference/dr_check_taxa.md)
+  : Check identifications: taxa left unresolved, and taxa a trawl does
+  not catch
 - [`dr_check_units()`](https://einarhjorleifsson.github.io/obus/reference/dr_check_units.md)
   : Check units: lengths and catch weights reported on another scale
 - [`dr_check_weights()`](https://einarhjorleifsson.github.io/obus/reference/dr_check_weights.md)

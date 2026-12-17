@@ -40,7 +40,8 @@ one country-year is a recording practice, not chance.
   positions in nautical miles, `pass` is `FALSE` where it is zero, and
   both are `NA` where there is no end position to compare.
 
-The codes are described in the data-issues register, entry B7.
+The codes are described in entry B7 of the data-issues register, an
+appendix of the book that accompanies obus (datrasdoodle2).
 
 ## See also
 
