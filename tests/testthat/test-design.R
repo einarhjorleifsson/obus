@@ -28,7 +28,8 @@ test_that("families share a prefix", {
                           "dr_summarise_checks"))
   expect_true(all(c("dr_check_positions", "dr_check_weights", "dr_check_units",
                     "dr_check_ranges", "dr_check_links", "dr_check_keys",
-                    "dr_check_dependencies", "dr_check_coverage") %in% checks))
+                    "dr_check_dependencies", "dr_check_coverage",
+                    "dr_check_taxa") %in% checks))
 })
 
 test_that("the first argument is the data, named `data`, wherever there is one data input", {

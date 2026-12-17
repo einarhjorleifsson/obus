@@ -10,6 +10,7 @@
 #   dr_check_weights()     haul x species: reported catch weight against lengths
 #   dr_check_units()       submission x species: lengths or weights in another unit
 #   dr_check_coverage()    submission: no catch records, or no lengths, at all
+#   dr_check_taxa()        haul x species: left unresolved, or not trawlable
 #   dr_summarise_checks()  tested, failed and share, by whatever you group by
 #
 # The checks whose unit is a record, and which take their record table rather
@@ -474,6 +475,136 @@ dr_check_coverage <- function(data) {
                   pass = observed > threshold)
   dplyr::union_all(.dr_check_select(no_records, character()),
                    .dr_check_select(no_lengths, character()))
+}
+
+#' Check identifications: taxa left unresolved, and taxa a trawl does not catch
+#'
+#' For each haul and species, two questions a plausibility check asks of an
+#' identification: whether a record left above species rank stands beside
+#' other countries that resolve the same family to species, and whether an
+#' air-breathing animal was recorded in numbers a trawl does not catch.
+#'
+#' @details
+#' Two codes, one row per haul and species, with the taxonomy from
+#' `dr_con("species")`:
+#'
+#' * `TAX_UNRESOLVED`: `observed` is the share of the family's records that the
+#'   other countries in the same survey, year and quarter leave above species
+#'   rank. `pass` is `FALSE` where this record is above species rank (a genus,
+#'   a family) and that share is at most `share`: the neighbours resolve what
+#'   this country does not, and a per-species series loses this country's
+#'   catch. `NA` where no other country recorded the family, or the taxon has
+#'   no family or rank. `threshold` is `share`.
+#' * `TAX_IMPLAUSIBLE`: for a bird, mammal or reptile (WoRMS class `Aves`,
+#'   `Mammalia` or `Reptilia`), `observed` is the number recorded (the largest
+#'   of the haul and species' records, the submitted total where there is one,
+#'   else the raised lengths), and `pass` is `FALSE` where it is more than
+#'   `max_n`. A single drowned bird or seal is plausible; a flock is not. `NA`
+#'   for every other taxon. `threshold` is `max_n`.
+#'
+#' The reference comes from the whole release through [dr_con()], so a run on
+#' one country is the whole-archive run filtered to it. Summarised by country
+#' and year with [dr_summarise_checks()], `TAX_UNRESOLVED` shows a recording
+#' practice: one country, a block of years, one family. Both are described in
+#' entry B10 of the data-issues register, an appendix of the book that
+#' accompanies obus; a name submitted for its homonym, also there, is not
+#' tested.
+#'
+#' @inheritParams dr_check_weights
+#' @param share The largest share of a family's records the other countries
+#'   may leave above species rank for a record above it to fail. Between 0
+#'   and 1.
+#' @param max_n The most individuals of an air-breathing taxon a haul may
+#'   record. A non-negative number.
+#'
+#' @return A table, lazy if `data` is, with `check`, `.id`, `Valid_Aphia`,
+#'   `Survey`, `Year`, `Quarter`, `Country`, `observed`, `threshold` and `pass`.
+#' @seealso [dr_summarise_checks()].
+#' @export
+#'
+#' @examples
+#' \dontrun{
+#' taxa <- dr_con("HH") |>
+#'   dplyr::filter(Survey == "NS-IBTS", Quarter == 1) |>
+#'   dr_check_taxa()
+#' dr_summarise_checks(taxa, Year, Country)
+#' }
+dr_check_taxa <- function(data, share = 0.1, max_n = 1) {
+  .dr_require_cols(data, .dr_haul_cols, "dr_check_taxa")
+  one <- function(x) is.numeric(x) && length(x) == 1L && !is.na(x)
+  if (!one(share) || share < 0 || share > 1) {
+    cli::cli_abort(c("{.arg share} must be a single number between 0 and 1.",
+                     "x" = "Got {.val {share}}."))
+  }
+  if (!one(max_n) || max_n < 0) {
+    cli::cli_abort(c("{.arg max_n} must be a single non-negative number.",
+                     "x" = "Got {.val {max_n}}."))
+  }
+  out <- .dr_check_taxa(data, dr_con("HH"), dr_con("HL_summary"), dr_con("species"),
+                        share, max_n)
+  .dr_check_return(out, data)
+}
+
+.dr_air_breathing <- c("Aves", "Mammalia", "Reptilia")
+
+# The check, with its three tables injectable so that it is testable offline.
+# `hh` and `smry` are the whole release: the reference comes from all of them,
+# the units from the hauls in `data`.
+.dr_check_taxa <- function(data, hh, smry, sp, share, max_n) {
+  .dr_check_known(c("TAX_UNRESOLVED", "TAX_IMPLAUSIBLE"))
+  hauls <- dplyr::select(data, dplyr::all_of(.dr_haul_cols))
+  sub_key <- c("Survey", "Year", "Quarter", "Country")
+  sp <- sp |>
+    dplyr::select("Valid_Aphia", .rank = "rank", .family = "family", .class = "class") |>
+    dplyr::mutate(.above = dplyr::if_else(is.na(.rank), NA_real_,
+                                          dplyr::if_else(.rank %in% c("Species", "Subspecies"),
+                                                         0, 1)))
+
+  # the reference: per survey, year, quarter and family, the share the other
+  # countries leave above species rank
+  cells <- smry |>
+    dplyr::distinct(.id, Valid_Aphia) |>
+    dplyr::inner_join(dplyr::select(hh, dplyr::all_of(c(".id", sub_key))), by = ".id") |>
+    dplyr::inner_join(sp, by = "Valid_Aphia", na_matches = "na") |>
+    dplyr::filter(!is.na(.family), !is.na(.above)) |>
+    dplyr::group_by(dplyr::across(dplyr::all_of(c(sub_key, ".family")))) |>
+    dplyr::summarise(.rec = as.numeric(dplyr::n()), .ab = sum(.above, na.rm = TRUE),
+                     .groups = "drop")
+  reference <- cells |>
+    dplyr::group_by(Survey, Year, Quarter, .family) |>
+    dplyr::mutate(.o_rec = sum(.rec, na.rm = TRUE) - .rec,
+                  .o_ab = sum(.ab, na.rm = TRUE) - .ab) |>
+    dplyr::ungroup() |>
+    dplyr::mutate(.o_share = dplyr::if_else(.o_rec > 0, .o_ab / .o_rec, NA_real_)) |>
+    dplyr::select(dplyr::all_of(c(sub_key, ".family")), ".o_share")
+
+  mine <- dplyr::semi_join(smry, hauls, by = ".id", copy = TRUE)
+  # the number recorded: the submitted total where there is one, else the
+  # raised lengths; the largest over the record types, which often repeat a total
+  numbers <- mine |>
+    dplyr::mutate(.nn = dplyr::coalesce(n_totalnumber, n_haul)) |>
+    dplyr::filter(!is.na(.nn)) |>
+    dplyr::group_by(.id, Valid_Aphia) |>
+    dplyr::summarise(.nn = max(.nn, na.rm = TRUE), .groups = "drop")
+  units <- mine |>
+    dplyr::distinct(.id, Valid_Aphia) |>
+    dplyr::inner_join(hauls, by = ".id", copy = TRUE) |>
+    dplyr::left_join(sp, by = "Valid_Aphia", na_matches = "na") |>
+    dplyr::left_join(reference, by = c(sub_key, ".family"), na_matches = "na") |>
+    dplyr::left_join(numbers, by = c(".id", "Valid_Aphia"), na_matches = "na")
+
+  unresolved <- units |>
+    dplyr::mutate(check = "TAX_UNRESOLVED", observed = .o_share, threshold = !!share,
+                  pass = dplyr::if_else(is.na(observed) | is.na(.above), NA,
+                                        !(.above == 1 & observed <= threshold)))
+  air <- .dr_air_breathing
+  implausible <- units |>
+    dplyr::mutate(check = "TAX_IMPLAUSIBLE",
+                  observed = dplyr::if_else(.class %in% !!air, as.numeric(.nn), NA_real_),
+                  threshold = !!max_n,
+                  pass = dplyr::if_else(.class %in% !!air, observed <= threshold, NA))
+  dplyr::union_all(.dr_check_select(unresolved, c(".id", "Valid_Aphia")),
+                   .dr_check_select(implausible, c(".id", "Valid_Aphia")))
 }
 
 #' Summarise checks: how many tested, how many failed, and the share
