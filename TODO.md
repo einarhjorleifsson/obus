@@ -98,6 +98,12 @@ looks like; the evidence lives at the pointer.
 - [ ] **Start the QC check suite.** `PLAN-qc-checks.md` is a proposal, nothing
       built, and its section 7 sets the start: the snapshot and the measurable
       extents before any check. Its section 8 holds the hypotheses with a test
-      and no owner. `PLAN-check-functions.md` orders the work as verbs; phase 1
-      (`dr_check_positions()`, `dr_check_weights()`, `dr_summarise_checks()`) is
-      built, phase 2 is next.
+      and no owner. `PLAN-check-functions.md` orders the work as verbs; phases
+      1 and 2 are built, phase 3 (the count chain and the repeats) is next.
+
+- [ ] **Test a maturity code against the scale it names.**
+      `dr_check_dependencies()` tests only that a code has a scale: the code
+      lists per scale are ICES's vocabulary `MaturityStage`, which opus does not
+      carry, and codes outside their scale are in the archive (1-6 and letters
+      under M6, 61-66 under SMSF). Done looks like: opus serves the lists, and
+      `DEP_MATURITY_SCALE` in `dr_check_dependencies()` and `check_code.csv`.

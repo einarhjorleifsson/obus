@@ -3345,3 +3345,79 @@ that entry). The code §8 proposed for it, `WGT_IMPLAUSIBLE` (catch weight per
 fish against a per-species reference), is superseded by `WGT_UNIT`, which
 compares a catch weight with what its own lengths predict, so the reference
 cannot side with an error that is the majority in a survey.
+
+## 2026-12-17 -- check functions, phase 2: ranges, links, keys, dependencies, coverage, taxa
+
+`PLAN-check-functions.md` phase 2, on `main` after the merge of
+`check-functions`: `dr_check_ranges()`, `dr_check_links()`, `dr_check_keys()`
+and `dr_check_dependencies()` (record tables, `R/dr_check_records.R`), and
+`dr_check_coverage()` and `dr_check_taxa()` (hauls, `R/dr_check.R`). Measured
+on tables-v2026.12 and raw-v2026.12, whole archive; the record checks give the
+same rows lazy and in memory on BITS 2020 as well as on the fixtures.
+
+**Ranges** (`RNG_OUT` against opus's declared `range_min`/`range_max`;
+`RNG_PLACEHOLDER` for 0 or −1 below the range and 99, 999, 9.9, … at or above
+it). 10 s on HH, 16 s on CA, 34 s on HL.
+- HH, out of range: `WindSpeed` 1,673 of 109,942 hauls, `CodendMesh` 543 of
+  43,328, `HaulDuration` 397, `TowDirection` 95, `WindDirection` 62, then
+  fewer than 25 each in nine fields. `WindSpeed` is the odd one: values 29 to
+  35 against opus's maximum of 28, spread over BTS, NS-IBTS, IE-IGFS, EVHOE,
+  FR-CGFS and others from 1988 to 2026. In m/s that is a storm no survey
+  trawls in, so knots are the likelier reading; the range belongs to opus,
+  and whether it or the data is wrong is opus's question.
+- HH, placeholders: `CodendMesh` 0 on 542 hauls (SP-NORTH 2021–2025 462,
+  NIGFS 2025 80), `HaulDuration` 0 on 217 (BITS 199), `WindDirection` 999 on
+  57, then single digits. 99 inside a declared range (`DoorSpread` 329,
+  `TowDirection` 204) is not called a placeholder: there it can be a value.
+- CA `Age`: −1 on 2,322 records (SP-NORTH 2021, 2022, 2025; SP-PORC 2021),
+  and 99 on 54 (BITS 2007–2012), which is inside the range.
+- HL: `SpeciesCategoryWeight` −900 on 2,562 rows, all NS-IBTS FR 1988–1998;
+  `SubsamplingFactor` below 1 on 374 rows; `LengthClass` on 1.
+- `SubsamplingFactor` below 1 is found twice, by `RNG_OUT` per row and by
+  `DEP_FACTOR_BELOW_1` per category, in the same surveys, countries and years.
+  The overlap is accepted: the dependency check is the one with the
+  category's key.
+
+**Links.** `LNK_HL_NO_HAUL` 0 of 14,549,399 HL rows. `LNK_CA_NO_HAUL` 305,976
+of 6,022,638 CA rows: NS-IBTS 236,181, SWC-IBTS 47,625 (32% of its CA),
+EVHOE 16,695, NSSS 3,065, BTS 2,289, SCOWCGFS 108, SCOROC 13.
+
+**Keys.** `KEY_HL_DUP` 120 of 14,160,912 length classes (BTS GB 49, 2014–2018;
+BITS LT 19; NS-IBTS DK 13; BITS PL 12; DYFS BE and NL 8 each; then single
+digits). `KEY_HL_LENGTHTYPE` 7,849 rows in 3,909 classes: BITS DK 2017–2021
+3,551, NSSS DK 2012–2022 2,600, PT-IBTS PT 2022 1,550, DYFS NL 118, FR-CGFS FR
+30. Every class submitted under two `LengthType` codes carries the identical
+count under each, so these are one series sent twice, not two measurements.
+
+**Dependencies.**
+- `DEP_WING_DOOR` 1 of 41,918 hauls with both spreads positive (NS-IBTS NO
+  2024, wing 141.8 m against door 97.9 m). Six EVHOE 2018 hauls with
+  `DoorSpread` 0 are not tested.
+- `DEP_FACTOR_BELOW_1` 61 of 2,244,345 categories (SP-NORTH ES 50, BITS DK 7,
+  BITS DE 2, EVHOE 1, SP-ARSA 1).
+- `DEP_MATURITY_NO_SCALE` 2,018,805 of 2,811,502 CA records with a maturity
+  code (72%); all of Can-Mar, NS-IBTS GB and SWC-IBTS GB-SCT. The share by
+  decade falls from 100% before 1980 to 74% in the 2010s and 13% in the 2020s:
+  `MaturityScale` is a late field, and a code without one is mostly an old
+  record. Whether a code belongs to the scale it names is not tested: codes
+  outside their scale exist (M6 records with 1–6 as well as A–F, SMSF with
+  61–66), but the scale's members are opus's to publish (`TODO.md`).
+
+**Coverage.** 2,129 survey-year-quarter-country submissions. `COV_NO_RECORDS`
+2 (NS-IDPS 2012 Q1 NO, one haul; DYFS 2025 Q4 NL, 51 hauls);
+`COV_NO_LENGTHS` 2 (SNS 1996 Q4 NL; NS-IBTS 1969 Q1 DE). The same with
+`HaulValidity` V and N only. This is phase 1's measurement of the
+{DATRASextra} check, now a function.
+
+**Taxa** (24 s). `TAX_IMPLAUSIBLE` 5 of 7 tested records of air-breathing
+classes: smew (*Mergellus albellus*) in DYFS NL, 320 in one haul in 2021 and
+4, 4 and 8 in 2023, and Baird's sandpiper (*Calidris bairdii*), 4 in 2022; a
+seal and a porpoise, one each, pass. `TAX_UNRESOLVED` 27,281 of 1,224,204
+haul-species records: above species rank in a family where the other
+countries in the same survey, year and quarter identify to species at least
+nine times in ten. By country, DYFS NL 7,518, BTS GB 5,697, BTS NL 3,272,
+NS-IBTS GB 3,104, DYFS DE 2,678; by family, Gobiidae 3,915, Triglidae 2,937,
+Ammodytidae 1,909. The gurnards of NS-IBTS GB (2004–2018) and BTS GB
+(2002–2018) reproduce B10. Much of the rest is benthos and families whose
+species are hard to tell apart at sea (gobies, sandeels, argentines), so the
+check is a pointer for the specialist, not a defect count.

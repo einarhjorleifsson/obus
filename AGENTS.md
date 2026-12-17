@@ -234,7 +234,9 @@ plain tibble, and the last draws it. Each rule that can be checked is a test in
   `dr_summarise_checks()` gives tested, failed and share by any grouping, and
   `autoplot()` draws it. A check whose unit is a haul or a haul and species takes
   the hauls as `data`, as the summaries do, and reads its other tables from
-  `dr_con()`.
+  `dr_con()`; a check whose unit is a record takes its record table (HH, HL or
+  CA, recognised by its columns). A reference a check compares with comes from
+  the whole release, so a run on one survey is the whole run filtered to it.
 - `dr_add_length_tl()` and `dr_hl_collapse()` stay exported: the book and the
   catch-tables article use them.
 - `dr_con()` caches its handles, so repeated calls are fast; the first call in a
@@ -603,8 +605,9 @@ reference index in `_pkgdown.yml`; this is the map, not a second copy of it.
   testable on synthetic tables.
 - `dr_length_weight.R`, `dr_resolve.R` — length-weight, and the shared cascade
   primitive (eager and lazy).
-- `dr_check.R` — the checks behind the data-issues register (the book's
-  appendix `../datrasdoodle2/data-issues.qmd`), and their summary. Their codes,
+- `dr_check.R`, `dr_check_records.R` — the checks behind the data-issues
+  register (the book's appendix `../datrasdoodle2/data-issues.qmd`), and their
+  summary; the second holds the checks that take a record table. Their codes,
   kinds and what they affect are in `inst/check_code.csv`, which takes
   `hl_flag_code.csv`'s columns and adds `family`, `unit` and `entry` (the
   register's entry, as `data-issues.qmd#<anchor>`); a check that emits a code

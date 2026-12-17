@@ -1,7 +1,7 @@
 # Plan: check functions behind the data-issues register
 
-**Drafted:** 2026-12-15. **Status:** phase 1 and `dr_check_units()` of phase 2
-built, and merged into `main`; the rest of phases 2 to 5 are proposal.
+**Drafted:** 2026-12-15. **Status:** phases 1 and 2 built, on `main`; phases 3
+to 5 are proposal.
 **Builds on `PLAN-qc-checks.md`**, which holds the rule inventory (§3), the
 `kind` taxonomy (§1), the output schema (§4) and the ratchet (§7). This plan is
 narrower: the API for the checks the data-issues register (an appendix of the
@@ -194,9 +194,29 @@ family; a family's checks are distinguished by `check`.
 Two of them are not straight lifts. `dr_check_counts()` is the logic of
 `DATASET_hl_flag.R`, which lives in a build script today and has to move into
 `R/` (phase 3). `dr_check_taxa()` generalises B10, which is written for one
-species group: the general form needs a choice of the group within which a
-country's share is compared (taxonomic family is the obvious candidate), to be
-made on measurement in phase 2, not here.
+species group: it compares within the taxonomic family, against the other
+countries in the same survey, year and quarter, as built (`DEVLOG.md`,
+2026-12-17).
+
+**Phase 2 as built** (`DEVLOG.md`, 2026-12-17, with what each finds):
+
+- **A record check takes its record table** (HH, HL or CA, recognised by its
+  columns) and is in `R/dr_check_records.R`: ranges, links, keys and
+  dependencies. Coverage and taxa take the hauls, like the phase 1 checks.
+- **`dr_check_ranges()`** has two codes: `RNG_OUT`, and `RNG_PLACEHOLDER` for
+  0 or -1 below a lower bound and all nines at or above an upper one, which is
+  also how a sentinel the ceiling made legal (an age of 99) is caught; a
+  separate upper-tail test was not needed. Within a range a 99 is ambiguous (a
+  door spread, a direction) and is not called a placeholder. Its `threshold`
+  is `NA`, because the bounds differ by field; a summary groups by `field`.
+- **`dr_check_dependencies()`** does not test whether a maturity code belongs
+  to the scale it names: ICES's code lists per scale (vocabulary
+  `MaturityStage`) are not in opus. `DEP_MATURITY_NO_SCALE` tests that a code
+  has a scale.
+- **`dr_check_coverage()`** has two codes: no catch record at all (the zeros)
+  and no length row (totals only).
+- **`dr_check_taxa()`** adds `TAX_IMPLAUSIBLE`: a bird, mammal or reptile
+  recorded more than once in a haul.
 
 `dr_check_units()` is new. For each submission (survey, country, year and
 quarter) and species it reads one comparison three ways:
@@ -264,12 +284,11 @@ drafts that do so move into the book. This phase proves
 the output shape, the summary and the code table before the other checks
 depend on them.
 
-**Phase 2: the simple record checks.** `dr_check_ranges()`,
+**Phase 2 (built): the simple record checks.** `dr_check_ranges()`,
 `dr_check_links()`, `dr_check_keys()`, the B1, A11 and spread parts of
 `dr_check_dependencies()`, `dr_check_coverage()` and `dr_check_taxa()`, and
-`dr_check_units()` (built), which builds on phase 1's weight comparison and
-needs no refactoring. The corresponding article entries switch to the functions
-as each one lands.
+`dr_check_units()`, which builds on phase 1's weight comparison. The register's
+entries switch to the functions in the book.
 
 **Phase 3: the count chain and the repeats.** First move the classification
 out of `data-raw/DATASET_hl_flag.R` into an internal function, have the build
