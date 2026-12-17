@@ -210,9 +210,16 @@ plain tibble, and the last draws it. Each rule that can be checked is a test in
   otherwise a haul with an unknown duration enters only when it caught nothing.
   `dr_summarise_cpue()` and `dr_summarise_length()` leave such hauls out of the
   mean and keep them in `n_hauls`. A haul that caught the species but whose
-  value is unknown (a record with no value, or lengths whose
-  `SubsamplingFactor` was never submitted) likewise leaves that species' mean
-  rather than counting as zero. Occurrence needs no duration and counts every
+  value is unknown (a record with no number, such as `SpeciesValidity` 5,
+  presence only; for lengths, a species counted but never measured, or lengths
+  whose `SubsamplingFactor` was never submitted) likewise leaves that species'
+  mean rather than counting as zero. Unlike a haul with no duration, it is left
+  out because of its catch, so the mean over the rest is too low: both verbs
+  return `n_unknown`, the count of such hauls, and where they are every haul
+  that caught the species, `dr_summarise_cpue()` returns `NA` rather than a
+  mean over hauls that caught nothing, which is zero by construction (a
+  species caught but never counted is not a species caught at zero per hour;
+  `dr_summarise_length()` then has no rows). Occurrence needs no duration and counts every
   haul. BITS's no-oxygen stations (`HaulValidity` N) are zero catches by ICES's
   design, towed or not, and count as zeros, as in ICES's BITS index; the caller
   filters on `HaulValidity`.

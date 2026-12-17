@@ -112,14 +112,18 @@ dr_add_catch <- function(data, species, zeros = c("hauls", "reported")) {
     ))
   }
 
-  .dr_catch(data, .dr_species(species), zeros)
+  .dr_catch(data, .dr_species(species), zeros) |>
+    dplyr::select(-".rate_ok")
 }
 
 # The engine shared by dr_add_catch() and the dr_summarise_*() verbs: one dplyr
 # pipeline that runs unchanged on lazy and on in-memory hauls. The only thing
 # that differs is where the catch lives. It is aggregated in DuckDB either way;
 # when the hauls are in memory the (small, species-filtered) result is collected
-# so the joins below happen between like and like.
+# so the joins below happen between like and like. It keeps `.rate_ok`, whether
+# a rate per hour is defined on the haul, which dr_summarise_cpue() needs to
+# tell a haul left out by its catch from one left out by itself, and which
+# dr_add_catch() drops.
 .dr_catch <- function(hauls, species, zeros = "hauls", source = dr_con("HL_summary"),
                       hh = dr_con("HH")) {
   lazy <- inherits(hauls, "tbl_lazy")
@@ -194,7 +198,7 @@ dr_add_catch <- function(data, species, zeros = c("hauls", "reported")) {
                     ~ dplyr::case_when(present ~ .x, .total_ok ~ 0, .default = NA_real_)),
       n_haul = dplyr::case_when(present ~ n_haul, .length_ok ~ 0, .default = NA_real_)) |>
     dplyr::select(-dplyr::all_of(c(".seen", ".DataType", ".HaulDuration", ".is_c",
-                                   ".dur_ok", ".rate_ok", ".total_ok", ".length_ok")))
+                                   ".dur_ok", ".total_ok", ".length_ok")))
 
   if (zeros == "reported") {
     out <- out |>

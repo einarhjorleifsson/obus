@@ -21,7 +21,8 @@ them at their lower boundary, or \code{"spread"} their numbers evenly over the
 }
 \value{
 A tibble with the grouping columns, \code{latin}, \code{length_cm}, \code{n_hauls}
-(the hauls in the group, including any left out of the mean) and
+(the hauls in the group, including any left out of the mean),
+\code{n_unknown} (hauls that caught the species but have no rated lengths) and
 \code{n_hour} (mean number per hour per haul); with \code{coarse = "spread"}, also
 \code{share_spread}.
 }
@@ -43,9 +44,13 @@ defined on it, and that is decided by the haul, never by its catch:
 \code{DataType} C reports the rate itself, and R, P and S give one with a
 positive \code{HaulDuration}. Any other haul is left out whether or not it
 caught the species; \code{n_hauls} still counts it. A haul that caught the
-species but has no rate at any of its lengths (a \code{SubsamplingFactor} never
-submitted) is unknown for that species, not zero, and is left out of that
-species' mean, as a record with no value is in \code{\link[=dr_summarise_cpue]{dr_summarise_cpue()}}.
+species but has no rate at any of its lengths is unknown for that species,
+not zero: it was counted but not measured (\code{SpeciesValidity} 4 to 7), or
+its \code{SubsamplingFactor} was never submitted. It is left out of that
+species' mean, as a haul that gave no number is in \code{\link[=dr_summarise_cpue]{dr_summarise_cpue()}},
+and \code{n_unknown} counts these hauls: left out because of their catch, they
+make the mean over the rest too low. Where they are every haul that caught
+the species, there are no lengths, and so no rows.
 BITS's no-oxygen stations (\code{HaulValidity} N) count as zeros, as in
 \code{\link[=dr_summarise_cpue]{dr_summarise_cpue()}}.
 

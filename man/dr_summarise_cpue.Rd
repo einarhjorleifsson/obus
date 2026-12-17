@@ -26,8 +26,10 @@ in memory. Usually \code{dr_con("HH")}, optionally filtered.}
 \item{interval}{Which interval: \code{"normal"} or \code{"bootstrap"} (see Details).}
 }
 \value{
-A tibble with the grouping columns, \code{latin}, \code{n_hauls}, \code{cpue}
-(numbers per hour), \code{lower} and \code{upper}.
+A tibble with the grouping columns, \code{latin}, \code{n_hauls} (every haul
+in the group, including those left out of the mean), \code{n_unknown} (hauls
+that caught the species but gave no number), \code{cpue} (numbers per hour),
+\code{lower} and \code{upper}.
 }
 \description{
 For each group, the number of hauls and the mean number caught per hour,
@@ -53,7 +55,8 @@ the session's random state, which is left as it was.
 Both treat the hauls in a group as independent draws, not as the survey's
 design (strata, rectangles), and neither is reliable at a handful of hauls.
 With fewer than two hauls in the mean both are \code{NA}; where none of them
-caught the species both are zero.
+caught the species both are zero, unless it was caught in hauls that gave
+no number (below), when they are \code{NA} with \code{cpue}.
 
 \strong{Which hauls enter the mean.} A haul enters if its hourly rate is
 defined, and that is decided by the haul, never by its catch: it needs a
@@ -61,6 +64,15 @@ positive \code{HaulDuration}, or \code{DataType} C, which reports the rate itsel
 (see \code{\link[=dr_add_catch]{dr_add_catch()}}). Any other haul with a missing or non-positive
 duration is left out whether or not it caught the species; \code{n_hauls} still
 counts it.
+
+\strong{A haul that caught the species but gave no number} (a record with no
+\code{TotalNumber}, such as \code{SpeciesValidity} 5, presence or absence only) is
+unknown, not zero, and is left out of the mean too. Unlike the hauls above,
+it is left out because of its catch, so the mean over the rest is too low,
+and \code{n_unknown} counts these hauls so that you can see where. Where it holds
+every haul that caught the species, the mean would be over hauls that did
+not catch it, which is zero by construction, so \code{cpue} is \code{NA} instead: the
+species was caught, but not counted.
 
 BITS's no-oxygen stations (\code{HaulValidity} N) are recorded as zero catches,
 towed or not, and count as zeros, as in ICES's BITS index. Filter \code{data} on

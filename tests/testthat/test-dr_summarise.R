@@ -37,9 +37,12 @@ test_that("the Wilson interval matches its textbook values", {
 test_that("cpue is the mean per haul, zeros included, over hauls with a known rate", {
   x <- .dr_cpue(catch(), Year, conf = 0.95)
   a <- x[x$latin == "Alpha alpha", ]
-  # 2000: rates 10, NA, 0 -> the unknown haul is left out, not counted as zero
+  # 2000: rates 10, NA, 0 -> the unknown haul is left out, not counted as zero,
+  # and counted in n_unknown
   expect_equal(a$cpue[a$Year == 2000], 5)
   expect_equal(a$n_hauls[a$Year == 2000], 3)
+  expect_equal(a$n_unknown, c(1, 0))
+  expect_equal(names(x), c("Year", "latin", "n_hauls", "n_unknown", "cpue", "lower", "upper"))
   # 2001: 8, 0, 0
   expect_equal(a$cpue[a$Year == 2001], 8 / 3)
   expect_true(all(x$lower >= 0))
@@ -58,9 +61,12 @@ test_that("whether a haul enters the cpue mean does not depend on its catch", {
                     stringsAsFactors = FALSE)
   check <- function(ct) {
     x <- .dr_cpue(ct, Year, conf = 0.95)
-    # d2 and d3 are both left out; d4 is a zero rate, as C reports one
+    # d2 and d3 are both left out; d4 is a zero rate, as C reports one. d2
+    # caught it but is left out by its own missing duration, not its catch, so
+    # it is not one of n_unknown
     expect_equal(x$cpue, (6 + 0 + 4) / 3)
     expect_equal(x$n_hauls, 5)
+    expect_equal(x$n_unknown, 0)
     o <- .dr_occurrence(ct, Year, conf = 0.95)
     expect_equal(c(o$n_hauls, o$n_present), c(5, 3))
   }
@@ -80,6 +86,42 @@ test_that("a species never caught has cpue 0 and no spread", {
   b <- x[x$latin == "Beta beta" & x$Year == 2000, ]
   expect_equal(b$cpue, 0)
   expect_equal(c(b$lower, b$upper), c(0, 0))
+})
+
+test_that("a species caught only in hauls that gave no number has no cpue", {
+  # g1 and g2 caught Alpha with no number (presence only); g3 and g4 caught
+  # nothing. In 2001, g5 gave a number, g6 none, g7 caught nothing.
+  hauls <- data.frame(.id = paste0("g", 1:7), Year = c(rep(2000L, 4), rep(2001L, 3)),
+                      stringsAsFactors = FALSE)
+  hh <- data.frame(.id = hauls$.id, DataType = "R", HaulDuration = 30L,
+                   stringsAsFactors = FALSE)
+  src <- data.frame(.id = c("g1", "g2", "g5", "g6"), Valid_Aphia = 1L, SpeciesValidity = "5",
+                    n_totalnumber = c(NA, NA, 3, NA), n_totalnumber_hour = c(NA, NA, 6, NA),
+                    n_haul = NA_real_, w_haul = NA_real_, w_hour = NA_real_,
+                    stringsAsFactors = FALSE)
+  sp <- species()[1, ]
+  check <- function(ct) {
+    for (iv in c("normal", "bootstrap")) {
+      x <- as.data.frame(.dr_cpue(ct, Year, conf = 0.95, interval = iv))
+      # 2000: the mean over g3 and g4 would be 0 by construction: NA instead
+      expect_equal(x$n_hauls, c(4, 3))
+      expect_equal(x$n_unknown, c(2, 1))
+      expect_true(is.na(x$cpue[1]) && is.na(x$lower[1]) && is.na(x$upper[1]), info = iv)
+      # 2001: g6 leaves the mean, which is over g5 and g7
+      expect_equal(x$cpue[2], 3, info = iv)
+    }
+    # occurrence still counts them
+    o <- .dr_occurrence(ct, Year, conf = 0.95)
+    expect_equal(o$n_present, c(2, 2))
+  }
+  check(.dr_catch(hauls, sp, source = src, hh = hh))
+
+  skip_if_not_installed("duckdb")
+  con <- DBI::dbConnect(duckdb::duckdb())
+  withr::defer(DBI::dbDisconnect(con, shutdown = TRUE))
+  check(.dr_catch(dplyr::copy_to(con, hauls, "hauls"), dplyr::copy_to(con, sp, "species"),
+                  source = dplyr::copy_to(con, src, "catch"),
+                  hh = dplyr::copy_to(con, hh, "hh")))
 })
 
 test_that("the grouping columns come back in the order they were written", {
@@ -135,11 +177,14 @@ hl_length <- function() {
 
 test_that("numbers at length merge fine classes to whole centimetres and divide by hauls", {
   sp <- species()[species()$latin == "Alpha alpha", ]
-  x <- .dr_length(hauls(), sp, hl_length(), Year, hh = hh_source())
-  # 2000: 10.0 and 10.5 both fall in the 10 cm class: (4 + 2) / 3 hauls
+  x <- .dr_length(hauls(), sp, hl_length(), Year, hh = hh_source(),
+                  hl_summary = catch_source())
+  # 2000: 10.0 and 10.5 both fall in the 10 cm class. h2 caught Alpha but has
+  # no lengths, so it leaves the mean: (4 + 2) / 2 hauls. 2001: 6 / 3.
   expect_equal(x$length_cm, c(10, 10))
-  expect_equal(x$n_hour, c(2, 2))
+  expect_equal(x$n_hour, c(3, 2))
   expect_equal(x$n_hauls, c(3, 3))
+  expect_equal(x$n_unknown, c(1, 0))
   expect_equal(attr(x, "statistic"), "length")
 })
 
@@ -158,13 +203,14 @@ test_that("whether a haul enters numbers at length does not depend on its catch"
     expect_equal(x$n_hour, (6 + 0 + 4) / 3)
     expect_equal(x$n_hauls, 6)
   }
-  check(.dr_length(hauls, sp, hl, Year, hh = hh))
+  check(.dr_length(hauls, sp, hl, Year, hh = hh, hl_summary = summary_of(hl)))
 
   skip_if_not_installed("duckdb")
   con <- DBI::dbConnect(duckdb::duckdb())
   withr::defer(DBI::dbDisconnect(con, shutdown = TRUE))
   check(.dr_length(dplyr::copy_to(con, hauls, "hauls"), sp, dplyr::copy_to(con, hl, "hl"),
-                   Year, hh = dplyr::copy_to(con, hh, "hh")))
+                   Year, hh = dplyr::copy_to(con, hh, "hh"),
+                   hl_summary = dplyr::copy_to(con, summary_of(hl), "smry")))
 })
 
 test_that("a species caught with no rate at any length leaves that species' mean", {
@@ -189,14 +235,43 @@ test_that("a species caught with no rate at any length leaves that species' mean
     # e2 is a zero for Beta, which it did not catch
     expect_equal(b$n_hour, 3 / 4)
     expect_equal(x$n_hauls, c(4, 4))
+    expect_equal(x$n_unknown, c(1, 0))
   }
-  check(.dr_length(hauls, species(), hl, Year, hh = hh))
+  check(.dr_length(hauls, species(), hl, Year, hh = hh, hl_summary = summary_of(hl)))
 
   skip_if_not_installed("duckdb")
   con <- DBI::dbConnect(duckdb::duckdb())
   withr::defer(DBI::dbDisconnect(con, shutdown = TRUE))
   check(.dr_length(dplyr::copy_to(con, hauls, "hauls"), species(), dplyr::copy_to(con, hl, "hl"),
-                   Year, hh = dplyr::copy_to(con, hh, "hh")))
+                   Year, hh = dplyr::copy_to(con, hh, "hh"),
+                   hl_summary = dplyr::copy_to(con, summary_of(hl), "smry")))
+})
+
+test_that("a haul that caught the species but has no lengths leaves the length mean", {
+  # f1 measured Alpha; f2 counted it but has no length rows (a record in
+  # HL_summary only); f3 caught nothing; f4 has no duration, so it is left out
+  # by itself whether or not it caught anything
+  hauls <- data.frame(.id = paste0("f", 1:4), Year = 2000L, stringsAsFactors = FALSE)
+  hh <- data.frame(.id = hauls$.id, DataType = "R", HaulDuration = c(30L, 30L, 30L, 0L),
+                   stringsAsFactors = FALSE)
+  hl <- data.frame(.id = "f1", latin = "Alpha alpha", Valid_Aphia = 1L,
+                   length_cm = 10, n_hour = 6, stringsAsFactors = FALSE)
+  smry <- data.frame(.id = c("f1", "f2", "f4"), Valid_Aphia = 1L, stringsAsFactors = FALSE)
+  sp <- species()[1, ]
+  check <- function(x) {
+    # f2 leaves the mean and is counted; f4 leaves it and is not
+    expect_equal(x$n_hour, 6 / 2)
+    expect_equal(x$n_hauls, 4)
+    expect_equal(x$n_unknown, 1)
+  }
+  check(.dr_length(hauls, sp, hl, Year, hh = hh, hl_summary = smry))
+
+  skip_if_not_installed("duckdb")
+  con <- DBI::dbConnect(duckdb::duckdb())
+  withr::defer(DBI::dbDisconnect(con, shutdown = TRUE))
+  check(.dr_length(dplyr::copy_to(con, hauls, "hauls"), sp, dplyr::copy_to(con, hl, "hl"),
+                   Year, hh = dplyr::copy_to(con, hh, "hh"),
+                   hl_summary = dplyr::copy_to(con, smry, "smry")))
 })
 
 test_that("lazy and in-memory hauls give the same numbers at length", {
@@ -206,8 +281,10 @@ test_that("lazy and in-memory hauls give the same numbers at length", {
   sp <- species()[species()$latin == "Alpha alpha", ]
   lz <- .dr_length(dplyr::copy_to(con, hauls(), "hauls"), sp,
                    dplyr::copy_to(con, hl_length(), "hl"), Year,
-                   hh = dplyr::copy_to(con, hh_source(), "hh"))
-  eg <- .dr_length(hauls(), sp, hl_length(), Year, hh = hh_source())
+                   hh = dplyr::copy_to(con, hh_source(), "hh"),
+                   hl_summary = dplyr::copy_to(con, catch_source(), "smry"))
+  eg <- .dr_length(hauls(), sp, hl_length(), Year, hh = hh_source(),
+                   hl_summary = catch_source())
   expect_equal(as.data.frame(lz), as.data.frame(eg), ignore_attr = TRUE)
 })
 
@@ -268,7 +345,8 @@ test_that("occurrence and cpue agree with a hand-built route through HL_summary"
 # A catch table as .dr_cpue() reads it: one row per haul and species.
 rates <- function(year, rate, id = paste0(year, "-", seq_along(rate))) {
   data.frame(.id = id, Year = year, latin = "Alpha alpha",
-             n_totalnumber_hour = rate, stringsAsFactors = FALSE)
+             n_totalnumber_hour = rate, present = !is.na(rate) & rate != 0,
+             .rate_ok = TRUE, stringsAsFactors = FALSE)
 }
 
 test_that("the bootstrap resamples every haul in the mean, zeros included", {
@@ -349,7 +427,8 @@ hl_coarse <- function() {
 
 test_that("coarse = 'keep' leaves a 5 cm class at its lower boundary", {
   sp <- species()[species()$latin == "Alpha alpha", ]
-  x <- .dr_length(hauls(), sp, hl_coarse(), Year, hh = hh_source())
+  x <- .dr_length(hauls(), sp, hl_coarse(), Year, hh = hh_source(),
+                  hl_summary = summary_of(hl_coarse()))
   expect_equal(x$length_cm[x$Year == 2000L], c(10, 12))
   expect_equal(x$n_hour[x$Year == 2000L], c(14, 3) / 3)
   expect_false("share_spread" %in% names(x))
@@ -357,8 +436,10 @@ test_that("coarse = 'keep' leaves a 5 cm class at its lower boundary", {
 
 test_that("coarse = 'spread' spreads a 5 cm class evenly and says how much it spread", {
   sp <- species()[species()$latin == "Alpha alpha", ]
-  keep   <- .dr_length(hauls(), sp, hl_coarse(), Year, hh = hh_source())
-  spread <- .dr_length(hauls(), sp, hl_coarse(), Year, hh = hh_source(), coarse = "spread")
+  keep   <- .dr_length(hauls(), sp, hl_coarse(), Year, hh = hh_source(),
+                       hl_summary = summary_of(hl_coarse()))
+  spread <- .dr_length(hauls(), sp, hl_coarse(), Year, hh = hh_source(),
+                       hl_summary = summary_of(hl_coarse()), coarse = "spread")
   y <- spread[spread$Year == 2000L, ]
   expect_equal(y$length_cm, 10:14)
   expect_equal(y$n_hour, c(6, 2, 5, 2, 2) / 3)
@@ -376,8 +457,11 @@ test_that("spreading gives the same numbers lazy and in memory", {
   sp <- species()[species()$latin == "Alpha alpha", ]
   lz <- .dr_length(dplyr::copy_to(con, hauls(), "hauls"), sp,
                    dplyr::copy_to(con, hl_coarse(), "hl"), Year,
-                   hh = dplyr::copy_to(con, hh_source(), "hh"), coarse = "spread")
-  eg <- .dr_length(hauls(), sp, hl_coarse(), Year, hh = hh_source(), coarse = "spread")
+                   hh = dplyr::copy_to(con, hh_source(), "hh"),
+                   hl_summary = dplyr::copy_to(con, summary_of(hl_coarse()), "smry"),
+                   coarse = "spread")
+  eg <- .dr_length(hauls(), sp, hl_coarse(), Year, hh = hh_source(),
+                   hl_summary = summary_of(hl_coarse()), coarse = "spread")
   expect_equal(as.data.frame(lz), as.data.frame(eg), ignore_attr = TRUE)
 })
 

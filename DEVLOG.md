@@ -3249,3 +3249,52 @@ because the relation is fitted from age data in the same scale, so the check
 cannot say which survey is right.
 
 Tests: the unit check on a five-survey synthetic archive, eager and lazy.
+
+---
+
+## 2026-12-17 -- a catch with no number is unknown, not zero
+
+**Found on obusdash.** Neptunea antiqua in NS-IBTS Q3 drew catch per hour at
+exactly 0 in every year, beside a share of hauls that caught it above 0 in
+most years from 2004. Every one of its HL_summary records is `SpeciesValidity` 5 (presence
+only), all from GB: GB caught it in 436 of its 1,744 hauls from 2004 on, and
+none carries a number. `dr_add_catch()` was right to give those hauls
+`n_totalnumber_hour` `NA`; `.dr_cpue()` then averaged over the hauls with a
+value, which were only the hauls that caught nothing, so the mean was 0 with a
+zero-width interval.
+
+**The rule now.** A haul that caught the species, whose rate is defined, and
+that gave no number is unknown: it leaves the mean and is counted in a new
+column, `n_unknown`. Where every haul that caught the species is unknown, the
+mean and its interval are `NA` rather than 0. `dr_summarise_length()` applies
+the same rule: a haul with an HL_summary record for the species but no rated
+length rows (counted but not measured, validity 4–7, or its
+`SubsamplingFactor` missing) leaves the length mean and is counted in
+`n_unknown`. `.dr_catch()` now keeps `.rate_ok` for this, and `dr_add_catch()`
+drops it. This is the existing principle (whether a haul enters a mean is
+decided by the haul, never by its catch) applied to the catching hauls too.
+
+**What moved, on obusdash's tables** (every survey, quarter and species with a
+catch, `interval = "bootstrap"`):
+
+- Catch per hour: 89,712 species-years with a catch. 5,436 were 0 and are now
+  `NA`, in 575 survey-quarter-species where every caught year was so; BTS
+  2,739, NS-IBTS 2,381, DYFS 216, BITS 57, the rest fewer. Another 4,297 keep a
+  mean that now leaves some catching hauls out, and 2,949 of those leave out a
+  tenth or more; nearly all are invertebrates in BTS Q3 (Flustra, Alcyonium,
+  Crangon, Mytilus). No other value changed.
+- Fish barely move: BTS Q3 sole has 1–3% of catching hauls uncounted a year
+  (NL, 161 hauls in all); NS-IBTS Q1 cod has some in 21 of 62 years.
+- Numbers at length: of 67,583 species-years, 3,834 rise and none fall
+  (median 3.7%, a quarter above 10%, at most ninefold: FR-CGFS Q4 2019
+  Alloteuthis, 58 hauls counted but not measured).
+- Maps: rectangles that caught the species with an unknown catch per hour,
+  5,870 → 56,199 one-year cells and 169 → 19,947 decade cells.
+
+So the old rule manufactured a finding (Principle 9): a species recorded
+present only, and only by one country, read as absent wherever it was caught.
+
+Tests: `n_unknown` in both summaries; a haul that caught the species but has no
+lengths leaves the length mean; a species caught only in hauls that gave no
+number has no catch per hour, with either interval, eager and lazy. Full suite
+and `R CMD check` clean (the worktree's `.git` NOTE aside).

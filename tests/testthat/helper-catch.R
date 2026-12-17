@@ -39,3 +39,7 @@ catch_source <- function() {
     stringsAsFactors = FALSE
   )
 }
+
+# HL_summary as the length summary reads it: the hauls and species with a
+# record. Built from a length table, every caught haul has lengths.
+summary_of <- function(hl) unique(hl[c(".id", "Valid_Aphia")])

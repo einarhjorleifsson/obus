@@ -170,7 +170,8 @@ dr_summarise_occurrence <- function(data, species, ..., conf = 0.95) {
 #' Both treat the hauls in a group as independent draws, not as the survey's
 #' design (strata, rectangles), and neither is reliable at a handful of hauls.
 #' With fewer than two hauls in the mean both are `NA`; where none of them
-#' caught the species both are zero.
+#' caught the species both are zero, unless it was caught in hauls that gave
+#' no number (below), when they are `NA` with `cpue`.
 #'
 #' **Which hauls enter the mean.** A haul enters if its hourly rate is
 #' defined, and that is decided by the haul, never by its catch: it needs a
@@ -179,6 +180,15 @@ dr_summarise_occurrence <- function(data, species, ..., conf = 0.95) {
 #' duration is left out whether or not it caught the species; `n_hauls` still
 #' counts it.
 #'
+#' **A haul that caught the species but gave no number** (a record with no
+#' `TotalNumber`, such as `SpeciesValidity` 5, presence or absence only) is
+#' unknown, not zero, and is left out of the mean too. Unlike the hauls above,
+#' it is left out because of its catch, so the mean over the rest is too low,
+#' and `n_unknown` counts these hauls so that you can see where. Where it holds
+#' every haul that caught the species, the mean would be over hauls that did
+#' not catch it, which is zero by construction, so `cpue` is `NA` instead: the
+#' species was caught, but not counted.
+#'
 #' BITS's no-oxygen stations (`HaulValidity` N) are recorded as zero catches,
 #' towed or not, and count as zeros, as in ICES's BITS index. Filter `data` on
 #' `HaulValidity` to leave them out.
@@ -186,8 +196,10 @@ dr_summarise_occurrence <- function(data, species, ..., conf = 0.95) {
 #' @inheritParams dr_summarise_occurrence
 #' @param interval Which interval: `"normal"` or `"bootstrap"` (see Details).
 #'
-#' @return A tibble with the grouping columns, `latin`, `n_hauls`, `cpue`
-#'   (numbers per hour), `lower` and `upper`.
+#' @return A tibble with the grouping columns, `latin`, `n_hauls` (every haul
+#'   in the group, including those left out of the mean), `n_unknown` (hauls
+#'   that caught the species but gave no number), `cpue` (numbers per hour),
+#'   `lower` and `upper`.
 #' @seealso [dr_summarise_occurrence()], [dr_add_catch()].
 #' @export
 #'
@@ -214,19 +226,29 @@ dr_summarise_cpue <- function(data, species, ..., conf = 0.95,
   grouped <- dplyr::group_by(catch, ..., latin)
   by      <- .dr_group_names(grouped)
 
+  # A haul that caught the species but gave no number (`present`, no rate, on
+  # a haul where a rate is defined) is left out of the mean because of its
+  # catch. n_unknown counts them; where they are every haul that caught it,
+  # the mean over the rest is zero by construction, and is NA instead.
   out <- grouped |>
-    dplyr::summarise(n_hauls = dplyr::n_distinct(.id),
-                     n_known = sum(as.integer(!is.na(n_totalnumber_hour)), na.rm = TRUE),
-                     total   = sum(n_totalnumber_hour, na.rm = TRUE),
-                     total2  = sum(n_totalnumber_hour^2, na.rm = TRUE),
+    dplyr::summarise(n_hauls   = dplyr::n_distinct(.id),
+                     n_known   = sum(as.integer(!is.na(n_totalnumber_hour)), na.rm = TRUE),
+                     n_unknown = sum(as.integer(present & .rate_ok & is.na(n_totalnumber_hour)),
+                                     na.rm = TRUE),
+                     n_counted = sum(as.integer(present & !is.na(n_totalnumber_hour)),
+                                     na.rm = TRUE),
+                     total     = sum(n_totalnumber_hour, na.rm = TRUE),
+                     total2    = sum(n_totalnumber_hour^2, na.rm = TRUE),
                      .groups = "drop") |>
     dplyr::collect() |>
     dplyr::mutate(
-      n_hauls = as.numeric(n_hauls),
-      n_known = as.numeric(n_known),
+      n_hauls   = as.numeric(n_hauls),
+      n_known   = as.numeric(n_known),
+      n_unknown = dplyr::coalesce(as.numeric(n_unknown), 0),
+      .uncounted = n_unknown > 0 & dplyr::coalesce(as.numeric(n_counted), 0) == 0,
       total   = dplyr::coalesce(as.numeric(total), 0),
       total2  = dplyr::coalesce(as.numeric(total2), 0),
-      cpue    = dplyr::if_else(n_known > 0, total / n_known, NA_real_),
+      cpue    = dplyr::if_else(n_known > 0 & !.uncounted, total / n_known, NA_real_),
       .var    = dplyr::if_else(n_known > 1,
                                pmax(total2 - n_known * cpue^2, 0) / (n_known - 1),
                                NA_real_),
@@ -234,7 +256,7 @@ dr_summarise_cpue <- function(data, species, ..., conf = 0.95,
       .half   = .z * sqrt(.var / n_known),
       lower   = pmax(cpue - .half, 0),
       upper   = cpue + .half,
-      total = NULL, total2 = NULL, .var = NULL, .z = NULL, .half = NULL
+      n_counted = NULL, total = NULL, total2 = NULL, .var = NULL, .z = NULL, .half = NULL
     )
 
   if (interval == "bootstrap") {
@@ -246,12 +268,13 @@ dr_summarise_cpue <- function(data, species, ..., conf = 0.95,
       dplyr::select(dplyr::all_of(c(by, "latin")), .rate = "n_totalnumber_hour") |>
       dplyr::collect()
     ci <- .dr_boot_cpue(out[c(by, "latin", "n_known")], nonzero, c(by, "latin"), conf)
-    out$lower <- ci$lower
-    out$upper <- ci$upper
+    out$lower <- dplyr::if_else(out$.uncounted, NA_real_, ci$lower)
+    out$upper <- dplyr::if_else(out$.uncounted, NA_real_, ci$upper)
   }
 
   out <- out |>
-    dplyr::mutate(n_known = NULL) |>
+    dplyr::mutate(n_known = NULL, .uncounted = NULL) |>
+    dplyr::relocate(n_unknown, .after = n_hauls) |>
     dplyr::arrange(dplyr::across(dplyr::all_of(c(by, "latin"))))
 
   .dr_new_summary(out, "cpue", by)
@@ -310,9 +333,13 @@ dr_summarise_cpue <- function(data, species, ..., conf = 0.95,
 #' `DataType` C reports the rate itself, and R, P and S give one with a
 #' positive `HaulDuration`. Any other haul is left out whether or not it
 #' caught the species; `n_hauls` still counts it. A haul that caught the
-#' species but has no rate at any of its lengths (a `SubsamplingFactor` never
-#' submitted) is unknown for that species, not zero, and is left out of that
-#' species' mean, as a record with no value is in [dr_summarise_cpue()].
+#' species but has no rate at any of its lengths is unknown for that species,
+#' not zero: it was counted but not measured (`SpeciesValidity` 4 to 7), or
+#' its `SubsamplingFactor` was never submitted. It is left out of that
+#' species' mean, as a haul that gave no number is in [dr_summarise_cpue()],
+#' and `n_unknown` counts these hauls: left out because of their catch, they
+#' make the mean over the rest too low. Where they are every haul that caught
+#' the species, there are no lengths, and so no rows.
 #' BITS's no-oxygen stations (`HaulValidity` N) count as zeros, as in
 #' [dr_summarise_cpue()].
 #'
@@ -337,7 +364,8 @@ dr_summarise_cpue <- function(data, species, ..., conf = 0.95,
 #'   1 cm classes they cover (see Details).
 #'
 #' @return A tibble with the grouping columns, `latin`, `length_cm`, `n_hauls`
-#'   (the hauls in the group, including any left out of the mean) and
+#'   (the hauls in the group, including any left out of the mean),
+#'   `n_unknown` (hauls that caught the species but have no rated lengths) and
 #'   `n_hour` (mean number per hour per haul); with `coarse = "spread"`, also
 #'   `share_spread`.
 #' @seealso [dr_summarise_cpue()].
@@ -361,7 +389,7 @@ dr_summarise_length <- function(data, species, ..., coarse = c("keep", "spread")
 }
 
 .dr_length <- function(data, species_tbl, hl_length, ..., hh = dr_con("HH"),
-                       coarse = "keep") {
+                       hl_summary = dr_con("HL_summary"), coarse = "keep") {
   lazy   <- inherits(data, "tbl_lazy")
   spread <- coarse == "spread"
 
@@ -417,15 +445,25 @@ dr_summarise_length <- function(data, species, ..., coarse = c("keep", "spread")
       dplyr::select(-"accuracy")
   }
 
-  # A haul that caught the species but has no rate at any of its lengths (a
-  # SubsamplingFactor never submitted) is unknown for that species, not zero:
-  # it leaves that species' mean, as a record with no value leaves
-  # dr_summarise_cpue()'s.
-  unknown <- measured |>
-    dplyr::group_by(dplyr::across(dplyr::all_of(by)), latin, .id) |>
-    dplyr::summarise(.n_rated = sum(as.integer(!is.na(n_hour)), na.rm = TRUE),
-                     .groups = "drop") |>
-    dplyr::filter(.n_rated == 0L) |>
+  # A haul that caught the species but has no rate at any of its lengths is
+  # unknown for that species, not zero: counted but never measured (it has a
+  # record in HL_summary and no length rows), or measured with no
+  # SubsamplingFactor (length rows, none rated). It leaves that species' mean,
+  # as a haul that gave no number leaves dr_summarise_cpue()'s.
+  caught <- hl_summary |>
+    dplyr::semi_join(species_tbl, by = "Valid_Aphia", copy = TRUE) |>
+    dplyr::distinct(.id, Valid_Aphia) |>
+    dplyr::inner_join(dplyr::select(species_tbl, "Valid_Aphia", "latin"),
+                      by = "Valid_Aphia", copy = TRUE) |>
+    dplyr::select(".id", "latin") |>
+    dplyr::inner_join(keys, by = ".id", copy = TRUE)
+  rated <- measured |>
+    dplyr::filter(!is.na(n_hour)) |>
+    dplyr::distinct(.id, latin)
+  cols <- c(".id", "latin", by)
+  unknown <- dplyr::union(dplyr::select(caught, dplyr::all_of(cols)),
+                          dplyr::select(measured, dplyr::all_of(cols))) |>
+    dplyr::anti_join(rated, by = c(".id", "latin")) |>
     dplyr::group_by(dplyr::across(dplyr::all_of(by)), latin) |>
     dplyr::summarise(n_unknown = dplyr::n(), .groups = "drop") |>
     dplyr::collect()
@@ -443,14 +481,15 @@ dr_summarise_length <- function(data, species, ..., coarse = c("keep", "spread")
   out <- lengths |>
     dplyr::inner_join(hauls, by = by) |>
     dplyr::left_join(unknown, by = c(by, "latin")) |>
-    dplyr::mutate(n_hauls = as.numeric(n_hauls),
+    dplyr::mutate(n_hauls   = as.numeric(n_hauls),
+                  n_unknown = dplyr::coalesce(as.numeric(n_unknown), 0),
                   n_hour  = dplyr::coalesce(as.numeric(total), 0) /
-                    (as.numeric(n_known) - dplyr::coalesce(as.numeric(n_unknown), 0)),
+                    (as.numeric(n_known) - n_unknown),
                   share_spread = if (spread) {
                     dplyr::if_else(total > 0, .spread / total, NA_real_)
                   },
-                  total   = NULL, n_known = NULL, n_unknown = NULL, .spread = NULL) |>
-    dplyr::relocate(n_hauls, .before = n_hour) |>
+                  total   = NULL, n_known = NULL, .spread = NULL) |>
+    dplyr::relocate(n_hauls, n_unknown, .before = n_hour) |>
     dplyr::arrange(dplyr::across(dplyr::all_of(c(by, "latin", "length_cm"))))
 
   .dr_new_summary(out, "length", by)

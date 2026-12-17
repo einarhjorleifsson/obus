@@ -42,7 +42,8 @@ test_that("numbers at length draw one line per first grouping column", {
   sp <- species()[species()$latin == "Alpha alpha", ]
   hl <- data.frame(.id = c("h1", "h4"), latin = "Alpha alpha", Valid_Aphia = 1L,
                    length_cm = c(10, 12), n_hour = c(4, 6), stringsAsFactors = FALSE)
-  p <- ggplot2::autoplot(.dr_length(hauls(), sp, hl, Year, hh = hh_source()))
+  p <- ggplot2::autoplot(.dr_length(hauls(), sp, hl, Year, hh = hh_source(),
+                                    hl_summary = summary_of(hl)))
   expect_s3_class(p, "ggplot")
   expect_no_error(built(p))
 })
@@ -122,8 +123,9 @@ test_that("numbers at length say in a caption where a class was spread", {
                    length_cm = c(10, 12), accuracy = c(5, 1), n_hour = c(4, 6),
                    stringsAsFactors = FALSE)
   spread <- ggplot2::autoplot(.dr_length(hauls(), sp, hl, Year, hh = hh_source(),
-                                         coarse = "spread"))
-  keep <- ggplot2::autoplot(.dr_length(hauls(), sp, hl, Year, hh = hh_source()))
+                                         hl_summary = summary_of(hl), coarse = "spread"))
+  keep <- ggplot2::autoplot(.dr_length(hauls(), sp, hl, Year, hh = hh_source(),
+                                       hl_summary = summary_of(hl)))
   expect_match(ggplot2::get_labs(spread)$caption, "spread evenly")
   expect_null(ggplot2::get_labs(keep)$caption)
   expect_no_error(built(spread))
