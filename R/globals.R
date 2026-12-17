@@ -52,5 +52,5 @@ utils::globalVariables(c(
   "check", "observed", "threshold", "pass", ".has_end", "HaulLatitude", "HaulLongitude",
   "n_tested", "n_failed", "share", "median_observed",
   # the record checks
-  "field", ".linked"
+  "field", ".linked", ".rows", ".other"
 ))

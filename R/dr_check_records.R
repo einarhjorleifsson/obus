@@ -7,6 +7,7 @@
 #
 #   dr_check_ranges()        record x field: a value against its declared range
 #   dr_check_links()         record: every length and age record names a haul
+#   dr_check_keys()          length class: written once, under one LengthType
 #
 # The conventions are those of dr_check.R: one row per tested unit, every code
 # documented in inst/check_code.csv, dplyr verbs only, lazy in and lazy out.
@@ -220,4 +221,87 @@ dr_check_links <- function(data) {
     dplyr::mutate(check = !!code, observed = NA_real_, threshold = NA_real_,
                   pass = !is.na(.linked)) |>
     .dr_check_select(c(".id", "Valid_Aphia"))
+}
+
+# What identifies a length class in HL, LengthType aside: the format's record
+# key (haul, species, sex, development stage and category; the field
+# descriptions), with the record type, which separates samples, and the class.
+.dr_hl_class_key <- c(".id", "Valid_Aphia", "SpeciesValidity", "SpeciesCategory",
+                      "SpeciesSex", "DevelopmentStage", "LengthCode", "LengthClass")
+
+#' Check keys: a length class written twice
+#'
+#' Whether each length class of HL is written once. The format allows one
+#' length record per haul, species, sex, development stage, sampling category
+#' and length class; a class written twice is a distribution submitted twice,
+#' which doubles the length route to a haul total while the submitted total
+#' stays right.
+#'
+#' @details
+#' The unit is a length class under one `LengthType`: one row per haul,
+#' `Valid_Aphia`, `SpeciesValidity`, `SpeciesCategory`, `SpeciesSex`,
+#' `DevelopmentStage`, `LengthCode`, `LengthClass` and `LengthType`. Rows with
+#' no length class are not length classes and are left out.
+#'
+#' * `KEY_HL_DUP`: `observed` is the number of rows at that key, and `pass` is
+#'   `FALSE` where it is more than one (entry B4 of the data-issues register,
+#'   an appendix of the book that accompanies obus).
+#' * `KEY_HL_LENGTHTYPE`: `observed` is the number of other `LengthType` codes
+#'   that carry the same `NumberAtLength` at the same class, and `pass` is
+#'   `FALSE` where there is one. `LengthType` codes are different length
+#'   definitions, so one fish measured both ways falls in different classes;
+#'   the same count under two codes is one series written twice (entry A9).
+#'   An empty `LengthType` counts as a code of its own.
+#'
+#' `hl_flag`'s `CNT_LEN_DUP` marks the haul and species whose duplicated rows
+#' move its total; this check tests every length class, whether the total
+#' moved or not.
+#'
+#' @param data Length records, lazy or in memory: usually `dr_con("HL")`,
+#'   optionally filtered. Needs the key above, `NumberAtLength`, `Survey`,
+#'   `Year`, `Quarter` and `Country`.
+#'
+#' @return A table, lazy if `data` is, with `check`, the key above, `Survey`,
+#'   `Year`, `Quarter`, `Country`, `observed`, `threshold` and `pass`.
+#' @seealso [dr_summarise_checks()].
+#' @export
+#'
+#' @examples
+#' \dontrun{
+#' dr_con("HL") |>
+#'   dplyr::filter(Survey == "BITS") |>
+#'   dr_check_keys() |>
+#'   dr_summarise_checks(Year, Country)
+#' }
+dr_check_keys <- function(data) {
+  .dr_record_type(data, "HL", "dr_check_keys")
+  .dr_require_cols(data, c(.dr_hl_class_key, "LengthType", "NumberAtLength",
+                           "Survey", "Year", "Quarter", "Country"), "dr_check_keys")
+  .dr_check_return(.dr_check_keys(data), data)
+}
+
+.dr_check_keys <- function(data) {
+  .dr_check_known(c("KEY_HL_DUP", "KEY_HL_LENGTHTYPE"))
+  k <- .dr_hl_class_key
+  grp <- c("Survey", "Year", "Quarter", "Country")
+  classes <- data |>
+    dplyr::filter(!is.na(LengthClass)) |>
+    dplyr::group_by(dplyr::across(dplyr::all_of(c(k, "LengthType", "NumberAtLength", grp)))) |>
+    dplyr::summarise(.rows = dplyr::n(), .groups = "drop") |>
+    # the LengthType codes that carry this count at this class, this one included
+    dplyr::group_by(dplyr::across(dplyr::all_of(c(k, "NumberAtLength")))) |>
+    dplyr::mutate(.other = dplyr::n() - 1L) |>
+    dplyr::ungroup() |>
+    dplyr::group_by(dplyr::across(dplyr::all_of(c(k, "LengthType", grp)))) |>
+    dplyr::summarise(.rows = sum(.rows, na.rm = TRUE), .other = max(.other, na.rm = TRUE),
+                     .groups = "drop")
+
+  key <- c(k, "LengthType")
+  dup <- classes |>
+    dplyr::mutate(check = "KEY_HL_DUP", observed = as.numeric(.rows), threshold = 1,
+                  pass = observed <= threshold)
+  lengthtype <- classes |>
+    dplyr::mutate(check = "KEY_HL_LENGTHTYPE", observed = as.numeric(.other), threshold = 0,
+                  pass = observed <= threshold)
+  dplyr::union_all(.dr_check_select(dup, key), .dr_check_select(lengthtype, key))
 }

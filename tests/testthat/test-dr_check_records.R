@@ -133,11 +133,61 @@ test_that("dr_check_links() takes HL or CA only", {
   expect_error(dr_check_links(rr_hh()), "HL or CA")
 })
 
+# keys ------------------------------------------------------------------------------
+
+# One haul and species. Category 1: classes 10-12 under LengthType 1, with class 11
+# written twice; the same series again under LengthType 2. Category 2: class 10
+# under LengthType 1 and, with another count, under an empty LengthType. A row
+# with no length class (a total-only record) is no length class.
+rk_hl <- function() {
+  data.frame(
+    .id = "h1", Valid_Aphia = 1L, SpeciesValidity = "1",
+    SpeciesCategory = c(1L, 1L, 1L, 1L, 1L, 1L, 1L, 2L, 2L, 2L),
+    SpeciesSex = NA_character_, DevelopmentStage = NA_character_, LengthCode = "1",
+    LengthClass = c(10, 11, 11, 12, 10, 11, 12, 10, 10, NA),
+    LengthType = c("1", "1", "1", "1", "2", "2", "2", "1", NA, NA),
+    NumberAtLength = c(3, 4, 4, 5, 3, 4, 5, 2, 7, NA),
+    Survey = "S", Year = 2000L, Quarter = 1L, Country = "XX",
+    stringsAsFactors = FALSE
+  )
+}
+
+test_that("dr_check_keys() returns one row per length class and LengthType", {
+  out <- rc_order(.dr_check_keys(rk_hl()))
+  expect_named(out, c("check", .dr_hl_class_key, "LengthType", "Survey", "Year", "Quarter",
+                      "Country", "observed", "threshold", "pass"))
+  dup <- out[out$check == "KEY_HL_DUP", ]
+  lt  <- out[out$check == "KEY_HL_LENGTHTYPE", ]
+  # 3 classes under type 1 and 3 under type 2 in category 1; 2 in category 2
+  expect_equal(nrow(dup), 8)
+  expect_equal(nrow(lt), 8)
+  expect_equal(dup$observed[dup$SpeciesCategory == 1L & dup$LengthType == "1"], c(1, 2, 1))
+  expect_equal(sum(!dup$pass), 1)
+  # every category-1 class is repeated under the other code; category 2 differs
+  expect_true(all(!lt$pass[lt$SpeciesCategory == 1L]))
+  expect_true(all(lt$pass[lt$SpeciesCategory == 2L]))
+  expect_equal(unique(lt$threshold), 0)
+})
+
+test_that("dr_check_keys() gives the same result lazy and in memory", {
+  con <- rc_duck()
+  lazy <- .dr_check_keys(dplyr::copy_to(con, rk_hl(), "hl"))
+  expect_s3_class(lazy, "tbl_lazy")
+  expect_equal(rc_order(lazy), rc_order(.dr_check_keys(rk_hl())))
+})
+
+test_that("dr_check_keys() takes HL only", {
+  expect_error(dr_check_keys(rl_ca()), "HL records")
+  expect_error(dr_check_keys(rk_hl()[, names(rk_hl()) != "LengthType"]),
+               "missing required columns: LengthType")
+})
+
 # the code table --------------------------------------------------------------------
 
 test_that("every code the record checks emit is documented", {
   emitted <- unique(c(.dr_check_ranges(rr_hh(), ".id", rr_ranges())$check,
                       .dr_check_links(rl_ca(), rl_hh(), "LNK_CA_NO_HAUL")$check,
-                      .dr_check_links(rl_ca(), rl_hh(), "LNK_HL_NO_HAUL")$check))
+                      .dr_check_links(rl_ca(), rl_hh(), "LNK_HL_NO_HAUL")$check,
+                      .dr_check_keys(rk_hl())$check))
   expect_true(all(emitted %in% .dr_check_codes()$code))
 })
