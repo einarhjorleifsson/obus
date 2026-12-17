@@ -6,6 +6,7 @@
 # itself, so these checks need nothing from dr_con() beyond what they say.
 #
 #   dr_check_ranges()        record x field: a value against its declared range
+#   dr_check_links()         record: every length and age record names a haul
 #
 # The conventions are those of dr_check.R: one row per tested unit, every code
 # documented in inst/check_code.csv, dplyr verbs only, lazy in and lazy out.
@@ -161,4 +162,62 @@ dr_check_ranges <- function(data, fields = NULL) {
 
   parts <- Map(one_field, ranges$field, ranges$lo, ranges$hi)
   Reduce(dplyr::union_all, unname(parts))
+}
+
+#' Check links: every length and age record names a haul
+#'
+#' Whether each record of HL or CA names a haul that HH holds, through `.id`.
+#' A record that names none cannot be placed in space or time beyond its own
+#' header, and an [dplyr::inner_join()] to HH drops it without a word.
+#'
+#' @details
+#' One code per table, one row per record:
+#'
+#' * `LNK_CA_NO_HAUL`: an age record that names no haul. Almost all carry
+#'   neither a station name nor a haul number, so their `.id` ends `":NA:NA"`:
+#'   age data sampled by area rather than by haul, with real ages and counts.
+#'   opus records it as a known issue, and obus publishes the records intact.
+#' * `LNK_HL_NO_HAUL`: a length record that names no haul.
+#'
+#' `observed` and `threshold` are `NA`. The hauls come from the whole release
+#' through [dr_con()], so a run on one survey is the whole-archive run
+#' filtered to it. The CA code is described in entry B9 of the data-issues
+#' register, an appendix of the book that accompanies obus.
+#'
+#' @param data Length or age records, lazy or in memory: usually `dr_con("HL")`
+#'   or `dr_con("CA")`, optionally filtered. Which table it is is read from its
+#'   columns. Needs `.id`, `Valid_Aphia`, `Survey`, `Year`, `Quarter` and
+#'   `Country`.
+#'
+#' @return A table, lazy if `data` is, with `check`, `.id`, `Valid_Aphia`,
+#'   `Survey`, `Year`, `Quarter`, `Country`, `observed`, `threshold` and `pass`.
+#' @seealso [dr_summarise_checks()].
+#' @export
+#'
+#' @examples
+#' \dontrun{
+#' dr_con("CA") |>
+#'   dr_check_links() |>
+#'   dr_summarise_checks(Survey, Country)
+#' }
+dr_check_links <- function(data) {
+  type <- .dr_record_type(data, c("HL", "CA"), "dr_check_links")
+  .dr_require_cols(data, c(.dr_record_key(type), "Survey", "Year", "Quarter", "Country"),
+                   "dr_check_links")
+  out <- .dr_check_links(data, dr_con("HH"), paste0("LNK_", type, "_NO_HAUL"))
+  .dr_check_return(out, data)
+}
+
+# The check, with the hauls injectable so that it is testable offline.
+.dr_check_links <- function(data, hh, code) {
+  .dr_check_known(code)
+  ids <- hh |>
+    dplyr::distinct(.id) |>
+    dplyr::mutate(.linked = 1L)
+  data |>
+    dplyr::select(".id", "Valid_Aphia", "Survey", "Year", "Quarter", "Country") |>
+    dplyr::left_join(ids, by = ".id", copy = TRUE) |>
+    dplyr::mutate(check = !!code, observed = NA_real_, threshold = NA_real_,
+                  pass = !is.na(.linked)) |>
+    .dr_check_select(c(".id", "Valid_Aphia"))
 }

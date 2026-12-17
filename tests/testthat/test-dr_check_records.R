@@ -94,9 +94,50 @@ test_that("dr_check_ranges() knows which table it has, and refuses what it canno
   expect_error(dr_check_ranges(ca), "missing required columns: Valid_Aphia")
 })
 
+# links -----------------------------------------------------------------------------
+
+rl_hh <- function() data.frame(.id = c("h1", "h2"), Survey = "S", Year = 2000L,
+                               Quarter = 1L, Country = "XX")
+
+# h3 is no haul; a record with no station or haul number names none either
+rl_ca <- function() {
+  data.frame(.id = c("h1", "h1", "h2", "h3", "S:2000:1:XX:P:G:NA:NA"),
+             Valid_Aphia = c(1L, 2L, 1L, 1L, 1L), Survey = "S", Year = 2000L,
+             Quarter = 1L, Country = "XX", Age = 3, stringsAsFactors = FALSE)
+}
+
+test_that("dr_check_links() tests every record once", {
+  out <- rc_order(.dr_check_links(rl_ca(), rl_hh(), "LNK_CA_NO_HAUL"))
+  expect_named(out, c("check", ".id", "Valid_Aphia", "Survey", "Year", "Quarter",
+                      "Country", "observed", "threshold", "pass"))
+  expect_equal(out$.id, sort(rl_ca()$.id))
+  expect_equal(out$pass, out$.id %in% c("h1", "h2"))
+  expect_equal(sum(!out$pass), 2)
+  expect_true(all(is.na(out$observed)))
+  expect_equal(unique(out$check), "LNK_CA_NO_HAUL")
+})
+
+test_that("dr_check_links() gives the same result lazy and in memory", {
+  con <- rc_duck()
+  lazy <- .dr_check_links(dplyr::copy_to(con, rl_ca(), "ca"), dplyr::copy_to(con, rl_hh(), "hh"),
+                          "LNK_CA_NO_HAUL")
+  expect_s3_class(lazy, "tbl_lazy")
+  expect_equal(rc_order(lazy), rc_order(.dr_check_links(rl_ca(), rl_hh(), "LNK_CA_NO_HAUL")))
+  # records in memory, hauls in the database
+  expect_equal(rc_order(.dr_check_links(rl_ca(), dplyr::copy_to(con, rl_hh(), "hh2"),
+                                        "LNK_CA_NO_HAUL")),
+               rc_order(lazy))
+})
+
+test_that("dr_check_links() takes HL or CA only", {
+  expect_error(dr_check_links(rr_hh()), "HL or CA")
+})
+
 # the code table --------------------------------------------------------------------
 
 test_that("every code the record checks emit is documented", {
-  emitted <- unique(.dr_check_ranges(rr_hh(), ".id", rr_ranges())$check)
+  emitted <- unique(c(.dr_check_ranges(rr_hh(), ".id", rr_ranges())$check,
+                      .dr_check_links(rl_ca(), rl_hh(), "LNK_CA_NO_HAUL")$check,
+                      .dr_check_links(rl_ca(), rl_hh(), "LNK_HL_NO_HAUL")$check))
   expect_true(all(emitted %in% .dr_check_codes()$code))
 })
