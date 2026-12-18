@@ -21,6 +21,8 @@
 #   - one type per column across cells. icesDatras types each cell on its own,
 #     so a code column (Area, SubArea) arrives as an integer in some cells and
 #     as text in others; it is written as text.
+# One repair is made at FETCH, and logged: a column whose name carries the XML
+# nil attribute gets its own name back (see repair_xsi_nil() below).
 # Nothing is dropped. CPUEL in particular can carry more than one calculation
 # batch for a haul (`Cal_DateID`); choosing one is the reader's decision.
 #
@@ -43,11 +45,61 @@ log_msg <- function(fmt, ...) {
   message(format(Sys.time(), "%Y-%m-%d %H:%M:%S  "), sprintf(fmt, ...))
 }
 
+# The web service writes an empty field as <HaulDur xsi:nil="true" />, and
+# icesDatras (CRAN 1.4.1 and 1.5.4 on GitHub alike; its issue #48) takes the
+# column names from the response's first record, attribute included. So when
+# that record is empty in a field, the column comes back as
+# `HaulDur xsi:nil="true"`: it misses icesDatras's own type and name step, its
+# empty values are the text "NA", and across cells it would sit beside the
+# real `HaulDuration` as a column of its own. Such a column is put back as
+# icesDatras would have returned it with the right name: the attribute
+# dropped, the text "NA" made missing, the columns simplified and then given
+# icesDatras's types and names. The two internals called are the ones
+# icesDatras itself applies to every response.
+XSI_NIL <- " xsi:nil=\"true\""
+
+repair_xsi_nil <- function(d, cell) {
+  if (!is.data.frame(d)) return(d)
+  hit <- which(endsWith(names(d), XSI_NIL))
+  if (length(hit) == 0) return(d)
+  fixed <- d[hit]
+  names(fixed) <- sub(XSI_NIL, "", names(fixed), fixed = TRUE)
+  fixed[] <- lapply(fixed, function(v) replace(v, v %in% "NA", NA))
+  # parseDatras() leaves these three unsimplified, so "45E6" stays a code.
+  simplify_cols <- !names(fixed) %in% c("StatRec", "AreaCode", "Ship")
+  fixed[simplify_cols] <- icesDatras:::simplify(fixed[simplify_cols])
+  fixed <- icesDatras:::formatDatras(fixed, fix_types = TRUE, new_names = TRUE)
+  log_msg("[%s] restored %s", cell,
+          paste(sprintf("`%s` -> %s", names(d)[hit], names(fixed)), collapse = ", "))
+  d[hit] <- fixed
+  names(d)[hit] <- names(fixed)
+  d
+}
+
 fetch_cell <- function(product, survey, year, quarter) {
-  suppressMessages(switch(product,
+  d <- suppressMessages(switch(product,
     CPUEL = getCPUELength(survey, year, quarter, fix_types = TRUE, new_names = TRUE),
     FL    = getFlexFile(survey, year, quarter, fix_types = TRUE, new_names = TRUE)
   ))
+  repair_xsi_nil(d, sprintf("%s %s %d Q%d", product, survey, year, quarter))
+}
+
+# Stops WRITE if any cached cell still has a name that cannot be an XML element
+# name (a space, `=` or a quote: an attribute that leaked in), such as a cell
+# fetched before repair_xsi_nil() existed, and names the cells to fetch again.
+check_cell_names <- function(product) {
+  files <- list.files(file.path(ICES_DIR, product), pattern = "\\.parquet$",
+                      full.names = TRUE)
+  bad <- Filter(function(f) {
+    any(grepl("[ =\"]", nanoparquet::read_parquet_schema(f)$name))
+  }, files)
+  if (length(bad)) {
+    stop(product, ": ", length(bad), " cached cell(s) carry a column name with an ",
+         "XML attribute in it: ", paste(basename(bad), collapse = ", "),
+         ". Delete them and their manifest rows, and run this script again.",
+         call. = FALSE)
+  }
+  invisible(TRUE)
 }
 
 dir.create(ICES_DIR, showWarnings = FALSE, recursive = TRUE)
@@ -145,6 +197,7 @@ AS_TEXT <- c("Area", "SubArea")
 hh <- duckdbfs::open_dataset(hh_path)
 
 for (product in PRODUCTS) {
+  check_cell_names(product)
   key <- ID_KEY[[product]]
   x <- duckdbfs::open_dataset(file.path(ICES_DIR, product), unify_schemas = TRUE) |>
     mutate(Year = as.integer(Year),

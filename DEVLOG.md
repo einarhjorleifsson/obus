@@ -3589,3 +3589,29 @@ submissions left out.
 - Truncation fits where rounding does not in only a handful of records: BITS
   SE 1992–93, BITS RU 1995–98, NS-IBTS FR 1995 and NS-IBTS NL 1971. It is a
   local practice, not a bias across the archive.
+
+## 2026-12-18 -- a guard in the ICES products build for leaked XML attributes
+
+`{icesDatras}` takes a response's column names from its first record, and the
+web service writes an empty field as `<HaulDur xsi:nil="true" />`. When the
+first record is empty in a field, the attribute becomes part of the name.
+This is icesDatras issue #48, filed in January and still open. It is in CRAN's
+1.4.1 and in 1.5.4 on GitHub's `master` and every other upstream branch. The
+fix exists only on the fork's `einar_dev/xsi-nil-colname-leak`, not its
+`master`.
+
+- **The build had met none.** None of the 823 cells cached on 2026-12-14 has
+  such a name, and `CPUEL.parquet` and `FL.parquet` in tables-v2026.12 are
+  clean. That was luck: nothing in the script stopped one.
+- **The case still happens live.** `getCPUELength("SWC-IBTS", 2012, 1)` returns
+  `HaulDur xsi:nil="true"` as text holding the string `"NA"`. The same hauls
+  served under SCOWCGFS come back as an integer `HaulDuration`. ICES's survey
+  list now ends SWC-IBTS in 2010, so the build no longer asks for that cell.
+- **`DATASET_ices_products.R` now repairs it at FETCH, and logs each repair.**
+  `repair_xsi_nil()` drops the attribute, makes the text `"NA"` missing, and
+  re-applies icesDatras's own `simplify()` and `formatDatras()` to those
+  columns only. On the live cell, names and the repaired column's type then
+  match the clean SCOWCGFS cell, and every other column is untouched.
+- **WRITE now stops** if any cached cell has a name with a space, `=` or a
+  quote in it, and names the cells to fetch again. It passes on the current
+  cache.
