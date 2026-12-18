@@ -1,7 +1,10 @@
 # Plan: check functions behind the data-issues register
 
 **Drafted:** 2026-12-15. **Status:** phases 1 and 2 built, on `main`; phases 3
-to 5 are proposal.
+to 7 are proposal. Phases 6 and 7 (with §6) were scoped on 2026-12-17 against
+every survey of the 2026.12 release, starting from the Fish atlas's chapter on
+data processing (Daan, Heessen and Ellis 2015, chapter 5 of Heessen, Daan and
+Ellis (eds); in `../imbus/DATRAS/external/`).
 **Builds on `PLAN-qc-checks.md`**, which holds the rule inventory (§3), the
 `kind` taxonomy (§1), the output schema (§4) and the ratchet (§7). This plan is
 narrower: the API for the checks the data-issues register (an appendix of the
@@ -73,7 +76,9 @@ What follows for this plan:
   one: the catch weight in HL against its own lengths. Its unit check,
   `dr_check_units()`, is not `check_lengths()` either: it tests a whole
   submission's scale against the other surveys and against its own weights,
-  not single lengths against a maximum.
+  not single lengths against a maximum. Phase 6 reopens a check of single
+  lengths, with the length type matched and two references from the archive
+  itself, which `check_lengths()` lacks.
 - **The rest exists in neither package:** the count chain, duplicates, repeated
   totals, record links, the weight and length units, positions and
   identifications. That is where most of the data-issues entries sit.
@@ -189,7 +194,8 @@ family; a family's checks are distinguished by `check`.
 | `dr_check_units()` | a submission's lengths against the species' lengths in the other surveys; its catch weights against the weight its lengths predict, read as a length unit (through the exponent b) or a weight unit (a power of ten) | B6, B11; A12 is what it can be mistaken for | survey × country × year × quarter × species | HL_length + HL_summary + length_weight | `.dr_check_weights()`, B11's chunk |
 | `dr_check_positions()` | an end position missing, or identical to the shoot position | B7 | haul | HH | B7's chunk |
 | `dr_check_coverage()` | hauls with no length records in a whole survey, country, year and quarter, which would otherwise enter an analysis as hauls that caught nothing | — | survey × country × year × quarter | HH + HL | `clean_datras()`'s check |
-| `dr_check_taxa()` | records identified only above species rank, set beside the other countries in the survey; taxa outside what the gear can catch | B10 | haul × species | HL_summary + species | B10's chunk, `species$rank`, `species$class` |
+| `dr_check_taxa()` | records identified only above species rank, set beside the other countries in the survey; taxa outside what the gear can catch; in phase 6, one species of a look-alike group reported where the neighbours report another, and a switch between look-alikes over time | B10 | haul × species; for look-alikes, survey × country × quarter × five-year window × group | HL_summary + species | B10's chunk, `species$rank`, `species$class` |
+| `dr_check_lengths()` (phase 6) | a length class against the species' published maximum, matched to the length measured; against the species' maximum in its region, from the archive; above the survey's own continuous distribution | new; B11 and A12 are what it can be mistaken for | length class | HL_length + species maxima | Allison and Ellis (IBTSWG 2025, WD 3); the Fish atlas, §5.2.3 |
 
 Two of them are not straight lifts. `dr_check_counts()` is the logic of
 `DATASET_hl_flag.R`, which lives in a build script today and has to move into
@@ -307,6 +313,83 @@ existing verbs. This is the T4.1 demonstration.
 difference in `dr_summarise_checks()` between two releases. Publishing
 `qc_flag` in the tables release belongs here.
 
+**Phase 6: plausible lengths and look-alike identifications.** Two checks the
+Fish atlas made by hand (§5.2.3) and the register has no entry for. Scoped on
+the whole archive (`DEVLOG.md`, 2026-12-17); nothing is built.
+
+`dr_check_lengths()` tests each length class of `HL_length` against three
+references, because each catches what the others miss:
+
+- `LEN_OVER_MAX`: longer than the species' maximum length in FishBase or
+  SeaLifeBase by more than a margin (the atlas allowed 10%), and longer than
+  the other survey-countries record. The second condition is the atlas's own
+  practice: where several countries' distributions tail off past the published
+  maximum, the maximum is wrong (its Norway pout). The maximum is matched to the
+  length measured. FishBase gives standard or fork length for a large share of
+  fish; these convert to total length through its own length-length relations
+  where one exists, and are not tested where none does. Cephalopods are mantle
+  length on both sides. A missing `LengthType` is read as total length for fish
+  and mantle length for cephalopods; other invertebrates are tested only where
+  they declare a type. The conversion is the one `length_type_conversion` needs
+  once it is keyed on taxon (`TODO.md`). This code catches a whole series that
+  is too long, which is how a misidentification shows: France's *Taurulus
+  bubalis* in NS-IBTS, the atlas's case, is still among the largest.
+- `LEN_OVER_REGION`: longer than the species' maximum in its region, taken from
+  the archive as a consensus of the upper percentiles of the other
+  survey-countries fishing there. The unit's own is left out, as
+  `dr_check_units()` leaves out the unit's survey. Maximum size changes with
+  latitude within a species, often by more than the atlas's margin, so a global
+  maximum passes a length that is impossible further south. FishBase's maxima
+  by locality cover too few species to serve.
+- `LEN_GAP`: above the end of the survey's own continuous length distribution,
+  Allison and Ellis's rule. The end is the last class before two empty 1 cm
+  classes, which reproduces most of their NS-IBTS thresholds. It catches the
+  isolated value well inside every maximum. It cannot see a systematic
+  misidentification, whose distribution is continuous. A species needs enough
+  length classes to have a gap, so the rare species, where misidentifications
+  sit, go untested.
+
+What the length check does not do:
+
+- **No asymptotic length** (`Loo`, L∞). It is a growth model's mean, below the
+  largest fish by construction, so it flags real large fish.
+- **No lower bound.** A gap below the distribution is mostly real juveniles in
+  the nursery surveys, and fish under the atlas's 2 cm minimum are too few to
+  move anything.
+- **Read with `dr_check_units()`.** Most lengths beyond the maximum are in
+  submissions the unit codes fail (B11, A12); there it is the unit that is
+  wrong, not the fish.
+- **Can-Mar declares standard length** on nearly all its fish, against
+  FishBase's total length, so it goes almost untested. Whether it measures
+  standard length is a question for the survey.
+
+The look-alike check lives in `dr_check_taxa()` and runs on a curated list of
+look-alike groups. The list starts from the atlas's Table 5.1 (the species it
+combined), extended with groups the atlas did not need (red mullets, sea
+scorpions, dragonets, sandeels, pipefish, squids, …). A comparison across a
+whole family finds mostly habitat differences, so the list is the check, and
+one the analyst can use as well. Two codes:
+
+- `TAX_LOOKALIKE`: a country reports one species of a group where the
+  neighbours in the same rectangles, quarter and five-year window report
+  another. Neighbours come from any survey, which reaches the single-country
+  surveys. At the edges of the area (the Iberian and deep-water surveys,
+  Can-Mar) few rectangles are shared, and little is testable. It finds both of
+  the atlas's cases, which are still in the archive.
+- `TAX_SWITCH`: within one survey, country and quarter, the group's dominant
+  species gives way to another between two windows, and the first is no longer
+  reported. It needs no neighbour, so it works in every survey. The clearest
+  case is current: the Dutch *Alloteuthis* in three surveys at once, from 2025.
+
+Read by species, the same comparison says which species series are one
+country's identifications. For fish they are few, and mostly look-alikes. For
+invertebrates the same pattern is recording scope (one country recording the
+benthos), a different thing, which the book covers.
+
+**Phase 7: corrections, applied by the user (§6).** One verb over the codes
+already built first; it does not wait for phase 6. Its first decision is open
+question 2.
+
 **Out of scope.** Checks on a single exchange file before upload, which needs
 opus to stage one file under the archive's names; vocabulary checks, which
 DATSU runs (`PLAN-qc-checks.md` §3.1); and the geospatial family (§3.9), which
@@ -314,9 +397,54 @@ needs layers obus does not carry.
 
 ---
 
-## 6. Rules for every phase
+## 6. Corrections, applied by the user
 
-- **No check edits or drops a row** (`PLAN-qc-checks.md` §1). A check reports.
+A check reports and never repairs (§7), and the published tables never change.
+But a check that knows what is wrong often knows the correction too.
+`WGT_UNIT` reports the factor (§4), and `CNT_LEN_DUP` already says to prefer
+the reported total. The atlas corrected rather than deleted: deleting the
+French sea scorpions would also have deleted the bullrout among them. Every code
+in `check_code.csv` and `hl_flag_code.csv`, the weight codes included, falls
+into one class:
+
+| class | what the user applies | codes |
+|---|---|---|
+| rescale | the factor the check reports | `WGT_UNIT` (B6); `LEN_UNIT_SCALE` read with `LEN_UNIT_WEIGHT` (B11); `DEP_FACTOR_BELOW_1`, the reciprocal where the category's own totals show one. `LEN_UNIT_SCALE` alone is another landmark (A12), a conversion with no published factor |
+| choose a route | the submitted total over the length route, or the weight the lengths predict over the reported one | `CNT_RAISE_LOST`, `CNT_LEN_DUP`, `CNT_SF_RESET` (the submitted total); `CNT_C_SUBFACTOR_CONFLICT` (the reading that reproduces `TotalNumber`, B2); `WGT_VS_LENGTH` (the predicted weight) |
+| deduplicate | one copy | `KEY_HL_DUP` (B4), `KEY_HL_LENGTHTYPE` (A9); `WGT_CAT_REPEAT_R`, where whether the repeat is one weight is unresolved |
+| leave out | the unit leaves the product, or the value becomes `NA` | `COV_NO_RECORDS` (its hauls would otherwise be zeros), `TAX_IMPLAUSIBLE`, `LNK_HL_NO_HAUL`, `POS_END_COPIED`, `RNG_OUT`, `RNG_PLACEHOLDER`, `DEP_WING_DOOR`; the phase 6 length codes, or a cap at the maximum, as the MSS range check for OSPAR does |
+| reassign the taxon | pooling to the look-alike group or to the rank left unresolved; or moving a run to the species an errata table names | `TAX_UNRESOLVED`; phase 6's `TAX_LOOKALIKE` and `TAX_SWITCH` |
+| impute (inferential) | a value nobody measured: a length distribution borrowed from neighbouring hauls (the atlas's Box 5.1), a factor of 1 ({DATRAS}'s assumption), a weight predicted from lengths, a towed distance from speed and duration, a maturity scale from the code's form, a pooled taxon split in proportion | `CNT_NO_LENGTH`, `COV_NO_LENGTHS`, `CNT_SF_MISSING`, `WGT_NONE`, `POS_END_MISSING`, `DEP_MATURITY_NO_SCALE`; the split, for the taxon codes |
+| none | — | the intrinsic codes (`CNT_ARITH`, `CNT_SMALL_SYM`, `CNT_C_SMALL`); properties obus already handles, or that are the format as documented (`CNT_C_SUBSAMPLE_HIDDEN`, `WGT_CAT_REPEAT_P`, `REC_DUR_NONPOS`, `REC_DATATYPE_INVALID`, `LNK_CA_NO_HAUL`); and, with no default, the unexplained codes (`CNT_LEN_HIGH`, `CNT_DIRECTIONAL`, `CNT_OTHER`, `CNT_SF_UNRECONCILED`), where nothing says which side is wrong |
+
+How it works:
+
+- **The submitted value stays; the corrected one sits beside it**, as
+  `<column>_corrected`, with the codes applied in a column of their own. A
+  correction can then be undone and redone, as the IBTSWG asked in 2024 (§4).
+- **The check proposes; the user applies.** Where a correction can be
+  computed, the check's result carries it: a factor, a route, a target taxon.
+  `check_code.csv` gains a `correction` column naming the class, with its
+  evidence. One verb, provisionally `dr_correct(data, checks, codes = )`,
+  applies only the codes the caller names. It joins on the check's unit key,
+  and returns the same lazily and in memory.
+- **The order is fixed:** units, then duplicates, routes, taxa and lengths. A
+  length tested before its unit is fixed fails for the wrong reason.
+- **Inference is a second opt-in.** Imputing and splitting create values nobody
+  measured. Like `coarse = "spread"`, they are asked for separately, and a
+  summary of corrected data carries the share corrected, as it carries
+  `share_spread`.
+- **A reassignment is a judgment about someone else's data.** So it comes from
+  a curated errata table (survey, country, years, from, to, evidence), never
+  from the check alone. Pooling to the look-alike group is the safe default: it
+  loses only a distinction the data did not reliably make.
+
+---
+
+## 7. Rules for every phase
+
+- **No check edits or drops a row** (`PLAN-qc-checks.md` §1). A check reports;
+  a correction is the user's, through its own verb (§6).
 - **Report by `kind`.** The documented conventions in data-issues §D are
   `property` and stay out of a report's headline.
 - **Once a function exists, the article calls it.** A check written twice is
@@ -326,7 +454,7 @@ needs layers obus does not carry.
 
 ---
 
-## 7. Open questions
+## 8. Open questions
 
 1. **Where the report template lives:** obus `reports/`, the book, or the IMBUS
    repository. It is a demonstration for T4.1; the deliverable itself (D4.1)
@@ -336,4 +464,14 @@ needs layers obus does not carry.
    named. Whether routine checks belong with access (ICES) or with analysis
    (DTU) is for WP4 and WP5 to settle, best before phase 3, because it decides
    the field names and whether the input is plain tables or a `datras_raw`
-   object.
+   object. It also decides whether the correction verb (§6) belongs in obus at
+   all.
+3. **Where a species' maximum length lives.** `length_weight` already reads
+   FishBase and SeaLifeBase at one row per `Valid_Aphia`, so the maximum, its
+   length type and its source fit there. The regional maximum is computed from
+   the archive, and belongs with the check.
+4. **The region** for `LEN_OVER_REGION`: an ICES ecoregion, a band of latitude,
+   or the survey.
+5. **Who curates the look-alike list and the errata.** Both are judgments
+   about other people's identifications. The atlas's authors and the survey
+   groups are where such judgments were made before.

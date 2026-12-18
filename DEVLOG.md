@@ -3421,3 +3421,171 @@ Ammodytidae 1,909. The gurnards of NS-IBTS GB (2004–2018) and BTS GB
 (2002–2018) reproduce B10. Much of the rest is benthos and families whose
 species are hard to tell apart at sea (gobies, sandeels, argentines), so the
 check is a pointer for the specialist, not a defect count.
+
+## 2026-12-17 -- scoping lengths, look-alikes and corrections
+
+The evidence behind `PLAN-check-functions.md` phases 6 and 7 and its §6,
+scoped from the Fish atlas's chapter on data processing (Daan, Heessen and
+Ellis 2015, chapter 5) across every survey. Measured on tables-v2026.12 with
+throwaway scripts that are not kept; nothing is built.
+
+**Maximum length** (FishBase and SeaLifeBase `species()`, `Length` with its
+`LTypeMaxM`).
+- Untyped: 0.87% of length rows lie beyond the maximum and 0.80% beyond 1.1
+  times it. FishBase's L∞ flags 2.06%, about twice as many, most of them real
+  large fish.
+- FishBase's maximum is standard length for 214 of 727 fish species with one.
+  Of the 226 given as standard or fork length, 132 convert to total length
+  through `length_length()` (median ratio at 20 cm, kept between 0.8 and 2).
+- Matched to the length type, 12.53 M of 14.12 M rows are testable. Can-Mar is
+  13.6% testable: it declares `LengthType` 2 on 932 k fish rows (haddock, cod,
+  …), where FishBase gives total length.
+- 43,514 rows lie beyond 1.1 times the maximum. 34,903 of them are in
+  submissions whose typical length is more than three times, or less than a
+  third of, the other surveys': the unit codes' territory.
+- Outside those submissions, rows flagged per 10,000 tested:
+
+  | survey | per 10,000 |
+  |---|---|
+  | DWS | 282 |
+  | SP-NORTH | 72 |
+  | IS-IDPS | 31 |
+  | SP-PORC | 28 |
+  | PT-IBTS | 25 |
+  | SP-ARSA | 12 |
+  | IE-IAMS | 11 |
+  | Can-Mar | 6 |
+  | EVHOE | 5.4 |
+  | BTS | 2.7 |
+  | IE-IGFS | 2 |
+  | BITS | 1.2 |
+  | NS-IBTS | 1.1 |
+  | the rest | under 1 |
+
+- Fish flagged alone sit at a median 1.29 times the maximum. Sixty per cent of
+  those rows are species flagged in several survey-countries: either the
+  reference is too low, or a misidentification is systematic.
+- The largest runs:
+  - small cephalopods in SP-NORTH (*Rondeletiola minor* at six times its
+    maximum, *Sepietta oweniana* at four);
+  - *Polybius henslowii* at eight times;
+  - *Notacanthus bonaparte* at 1.3 to 1.7 times in SP-PORC, DWS and SP-NORTH,
+    where FishBase's maximum is likely too low.
+- A threshold of the larger of 1.1 times the maximum and the second-largest
+  survey-country maximum cuts the rows flagged in one survey-country only:
+
+  | survey | before | after |
+  |---|---|---|
+  | NS-IBTS | 442 | 68 |
+  | SP-PORC | 1,138 | 31 |
+  | DWS | 527 | 67 |
+  | BTS | 383 | 156 |
+  | SP-NORTH | 4,652 | 3,541 |
+
+  SP-NORTH falls least because many of its species have no second
+  survey-country.
+- What is left looks like real error: dab of 426 cm (BTS DE 1992), sardine of
+  230 cm (SP-NORTH 2021), sprat of 140 cm (BITS EE), *Glossanodon* of 88 cm
+  (PT-IBTS). The second maximum can itself be an error (sprat's is 89 cm), so
+  the consensus should use a percentile.
+
+**Latitude.** The test used 115 species with at least three 2° bands of
+latitude holding 2,000 fish or more each, total length only, with shifted
+submissions left out.
+- The ratio of the largest to the smallest band's 99th percentile has median
+  1.27, upper quartile 1.42 and 90th percentile 1.77.
+- The species is larger in the north in 73 species, and in the south in 38.
+- Examples: *Scyliorhinus canicula* 57 cm at 36°N against 76 cm at 60°N;
+  *Lepidorhombus whiffiagonis* 39 against 56 cm; hake 39–46 cm off Iberia
+  against 67–86 cm further north.
+- Survey, gear and depth are confounded with latitude.
+- FishBase `popchar()` gives a maximum for some locality for 471 of 935
+  archive fish species. 182 have one in the north-east Atlantic, 33 have two
+  or more there, and plaice has none.
+
+**Gap rule** (Allison and Ellis, IBTSWG 2025, WD 3).
+- On NS-IBTS 1975–2024 in whole cm, a break of two empty classes reproduces
+  131 of their 172 upper thresholds exactly; a break of one reproduces 71. It
+  reproduces none of their lower thresholds, whose definition differs.
+- Of their 2,207 outliers found in the archive, set against 1.1 times the
+  maximum:
+
+  | where the outlier sits | outliers |
+  |---|---|
+  | beyond 1.1 × the maximum (128 in shifted submissions) | 206 |
+  | above the species' median, inside 1.1 × the maximum | 1,411 |
+  | below the species' median | 478 |
+  | species with no maximum | 203 |
+
+  The ones inside the maximum sit at a median 0.64 times it.
+- Across the archive per survey and species, 2,082 of 4,648 have fewer than
+  ten length classes.
+- The gap above and the maximum each flag about half of what the other flags.
+  Rows flagged by the gap alone sit at a median 0.63 times the maximum.
+- The gap below flags 122,575 rows, concentrated in DYFS, FR-CGFS, SP-ARSA and
+  SP-NORTH: nursery and shrimp surveys.
+
+**Look-alikes.**
+- The groups were the atlas's Table 5.1 plus red mullets, sea scorpions,
+  dragonets, sandeels, pipefish, argentines, shads, smooth-hounds, rocklings,
+  pearlfish, sand smelts, snailfish, redfish, grey mullets, gobies,
+  *Triglops*, clingfish, loliginid and ommastrephid squids, *Trisopterus* and
+  gurnards.
+- The unit is survey, country, quarter, five-year window and group. A unit is
+  flagged where its own share of a species is at least 0.25, at least five
+  times the neighbours' share, and at least three hauls.
+- Compared across whole families instead, the flags are mostly habitat
+  differences (DYFS NL *Trisopterus luscus*, BTS BE *Microstomus kitt*).
+- With neighbours from the same survey only, NS-IBTS, BTS, DYFS and BITS are
+  testable. With neighbours from any survey, 1,581 units in 21 surveys are
+  testable:
+
+  | survey | units |
+  |---|---|
+  | NS-IBTS | 887 |
+  | BTS | 189 |
+  | DYFS | 133 |
+  | BITS | 80 |
+  | EVHOE | 58 |
+  | SNS | 55 |
+  | IE-IGFS | 53 |
+  | SP-ARSA, SP-PORC, DWS and Can-Mar | 2 or 3 each |
+
+- 111 runs are flagged. The longest:
+  - NS-IBTS FR *Taurulus bubalis* 1985–99 (own share 1.0 against the
+    neighbours' 0.06);
+  - NS-IBTS SE *Callionymus maculatus*;
+  - BITS DK *Gobius niger*;
+  - EVHOE FR *Illex coindetii*;
+  - IE-IGFS IE *Illex illecebrosus*, a north-west Atlantic species;
+  - NS-IBTS DK *Mullus barbatus* 2000–09.
+- A switch within one survey, country and quarter: a species dominant (at
+  least 60%) in two consecutive windows gives way to another, and falls below
+  10% afterwards. Of 703 series, 17 switch:
+  - Dutch *Alloteuthis subulata* to *A. media* in 2025 in BTS, DYFS and SNS
+    at once;
+  - Norwegian *Alloteuthis* to *Loligo forbesii* in NS-IBTS (2015 in Q3,
+    2020 in Q1);
+  - Polish *Hyperoplus immaculatus* to *H. lanceolatus* in BITS (2020);
+  - Danish *Callionymus maculatus* to *C. lyra* in BITS (2005);
+  - *Eutrigla gurnardus* to *Chelidonichthys lucerna* in DYFS BE and DE.
+
+**One-country series**, in the multi-country surveys.
+- The test covered survey, five-year window and species with at least ten
+  hauls. A series counts as one country's where that country holds at least
+  80% of the hauls with the species, while holding at most half of the hauls
+  in those rectangles.
+- That describes 433 of 4,801 series. For fish it is 52 of 2,744, about half
+  of them in look-alike groups: BTS NL *Hyperoplus lanceolatus* 1995–2004,
+  NS-IBTS FR *Ammodytes tobianus* 2000–09, NS-IBTS DK *M. barbatus*. Others
+  are at the edge of a range, such as BITS DK haddock 2000–14.
+- The rest are invertebrates, almost all NS-IBTS GB from 2000: recording
+  scope, not identification.
+
+**Truncated rates under `DataType` C (B3).**
+- B3's haul `BITS:1992:1:SE:77AR:GOV:50:1` is 63 minutes long. Its 22 length
+  classes add up exactly to its `SubsampledNumber` of 30, and its
+  `TotalNumber` of 28 is 30 × 60 / 63 truncated, not rounded.
+- Truncation fits where rounding does not in only a handful of records: BITS
+  SE 1992–93, BITS RU 1995–98, NS-IBTS FR 1995 and NS-IBTS NL 1971. It is a
+  local practice, not a bias across the archive.
