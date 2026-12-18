@@ -889,11 +889,11 @@
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/summarise.html" class="external-link">summarise</a></span><span class="op">(</span>n_hour <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">n_hour</span>, na.rm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>, .groups <span class="op">=</span> <span class="st">"drop"</span><span class="op">)</span></span>
 <span><span class="va">cpuel_like</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fl">3</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/compute.html" class="external-link">collect</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co">#&gt; # A tibble: 3 × 4</span></span>
-<span><span class="co">#&gt;   .id                                 Valid_Aphia length_mm  n_hour</span></span>
-<span><span class="co">#&gt;   &lt;chr&gt;                                     &lt;int&gt;     &lt;int&gt;   &lt;dbl&gt;</span></span>
-<span><span class="co">#&gt; 1 NS-IBTS:2023:1:NO:58G2:GOV:60017:17      126438       440 12.1056</span></span>
-<span><span class="co">#&gt; 2 NS-IBTS:2023:1:NO:58G2:GOV:60017:17      126417       280 14.6724</span></span>
-<span><span class="co">#&gt; 3 NS-IBTS:2023:1:DK:26D4:GOV:13:4          127082       300  4</span></span></code></pre></div>
+<span><span class="co">#&gt;   .id                                 Valid_Aphia length_mm    n_hour</span></span>
+<span><span class="co">#&gt;   &lt;chr&gt;                                     &lt;int&gt;     &lt;int&gt;     &lt;dbl&gt;</span></span>
+<span><span class="co">#&gt; 1 NS-IBTS:2023:1:NO:58G2:GOV:60048:48      126437       330 63.444   </span></span>
+<span><span class="co">#&gt; 2 NS-IBTS:2023:1:NO:58G2:GOV:60049:49      140270        95  3.411158</span></span>
+<span><span class="co">#&gt; 3 NS-IBTS:2023:1:NO:58G2:GOV:60049:49      126426       150  9.473684</span></span></code></pre></div>
 </div>
 <p>The comparison below takes every non-zero CPUEL record and looks for the same haul, species and length in <code>HL_length</code>. It uses valid hauls whose six-field CPUEL key names exactly one haul, and years up to the last one CPUEL covers for each survey. Each calculation batch (<code>Cal_DateID</code>) is compared on its own.</p>
 <div class="cell">
