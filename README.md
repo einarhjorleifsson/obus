@@ -151,6 +151,9 @@ dr_con("HL_summary") |>
 - [Two catch tables for
   DATRAS](https://einarhjorleifsson.github.io/obus/articles/catch-tables.html):
   why HL needs reshaping, and what the two tables hold.
+- [The tables, column by
+  column](https://einarhjorleifsson.github.io/obus/articles/tables.html):
+  every table obus derives, its columns and its codes.
 - [How the catch tables are
   built](https://einarhjorleifsson.github.io/obus/articles/building-the-tables.html):
   every step, from the raw records.

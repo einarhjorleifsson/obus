@@ -3615,3 +3615,21 @@ fix exists only on the fork's `einar_dev/xsi-nil-colname-leak`, not its
 - **WRITE now stops** if any cached cell has a name with a space, `=` or a
   quote in it, and names the cells to fetch again. It passes on the current
   cache.
+
+## 2026-12-26 -- a dictionary for the derived tables
+
+`inst/obus-tables.yaml` describes the seven tables obus derives, in the
+data-dict format opus uses, and a new article, `tables.qmd`, is generated from
+it. The column descriptions of `HL_length` and `HL_summary` moved there out of
+a chunk in `catch-tables.qmd`, which now reads them from the file.
+
+- **It agrees with the files.** `data-dict validate-data` passes on all seven
+  tables of tables-v2026.12: required columns, keys, codes, and every
+  `Valid_Aphia` and flag code found in its lookup. The key of `HL_length` has
+  columns that may be missing, which the format's `primary_key` does not allow,
+  so it is written as a `Key:` line and tested in R.
+- **Negative catch weights.** 2,563 HL records have a negative
+  `SpeciesCategoryWeight`: 2,562 are -900, all French NS-IBTS from 1988 to 1998,
+  and one is -100 (BITS, DK 1999). -900 looks like a `-9` for "not weighed" that
+  went through a unit conversion. They pass through to `w_haul`, which is
+  negative for 1,510 haul and species records. Nothing is changed.

@@ -30,5 +30,6 @@ articles:
     navbar: ~
     contents:
       - articles/catch-tables
+      - articles/tables
       - articles/building-the-tables
       - articles/plots

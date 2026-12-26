@@ -5,3 +5,4 @@
 **/*.quarto_ipynb
 
 /*_files/
+!_tables.R

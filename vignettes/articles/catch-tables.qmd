@@ -367,53 +367,17 @@ Each table is one parquet file, read on demand: a query for one survey, year
 or species fetches only those rows.
 
 ```{r, include = FALSE}
-# The column lists are read from the published files; only the descriptions
-# are written here, so a new column shows up as "undocumented".
-KEY <- list(
-  HL_length  = c(".id", "Valid_Aphia", "length_mm", "accuracy", "LengthType",
-                 "SpeciesSex", "DevelopmentStage", "SpeciesValidity"),
-  HL_summary = c(".id", "Valid_Aphia", "SpeciesValidity")
-)
-COMMON <- c(
-  .id         = "Haul identifier: the eight fields ICES uses to identify a haul, joined with `:`",
-  Survey      = "Survey code, e.g. `NS-IBTS`",
-  Year        = "Year of the haul",
-  Quarter     = "Quarter of the haul",
-  Valid_Aphia = "WoRMS AphiaID of the accepted taxon",
-  latin       = "Accepted scientific name",
-  species     = "Common name",
-  rank        = "Taxonomic rank of the identification (`Species`, `Genus`, `Family`, ...)",
-  SpeciesValidity = "ICES `SpecVal`: the record type, i.e. which data are present"
-)
-DESC <- list(
-  HL_length = c(COMMON,
-    length_mm  = "Lower bound of the length class, in millimetres",
-    length_cm  = "`length_mm / 10`",
-    accuracy   = "Class width in centimetres, from ICES `LngtCode`",
-    LengthType = "ICES `LenMeasType`: which length was measured (total, standard, ...)",
-    SpeciesSex = "ICES `Sex` as reported: `F`, `M`, `U`, `B` (berried) or `NA` (not examined)",
-    DevelopmentStage = "ICES `DevStage` as reported",
-    n_haul     = "Number at this length in the whole haul: `NumberAtLength` × `SubsamplingFactor`",
-    n_hour     = "`n_haul` per hour fished",
-    n_measured = "`NumberAtLength` as submitted, before raising; `NA` under `DataType` C"),
-  HL_summary = c(COMMON,
-    n_totalnumber = "The submitted `TotalNo`, present whether or not anything was measured",
-    n_totalnumber_hour = "`n_totalnumber` per hour fished",
-    n_haul     = "The same total rebuilt from the raised length frequencies",
-    w_haul     = "Submitted `CatCatchWgt` for the species in the haul",
-    w_hour     = "`w_haul` per hour fished",
-    n_measured = "Fish measured, before raising; `0` with no length data, `NA` under `DataType` C",
-    p_females  = "Proportion female, from the counts per sex")
-)
+# Columns and types are read from the published files, the descriptions from
+# inst/obus-tables.yaml; a new column shows up as "undocumented".
+source("_tables.R")
 spec_table <- function(tbl) {
   x  <- dr_con(tbl) |> head(1) |> collect()
-  d  <- DESC[[tbl]]
   nm <- names(x)
   data.frame(
     Column = sprintf("`%s`", nm),
     Type   = vapply(x, function(v) class(v)[1], character(1)),
-    Key    = ifelse(nm %in% KEY[[tbl]], "*", ""),
-    Meaning = ifelse(nm %in% names(d), d[nm], "**undocumented**"),
+    Key    = ifelse(nm %in% key_of(tbl), "*", ""),
+    Meaning = vapply(nm, function(n) meaning_of(OBUS[[tbl]]$columns[[n]]), ""),
     row.names = NULL, check.names = FALSE)
 }
 ```
@@ -432,8 +396,9 @@ species recorded, measured or not.
 knitr::kable(spec_table("HL_summary"))
 ```
 
-Both tables carry `latin`, `species` and `rank`, so a species can be selected
-by name:
+[The tables, column by column](tables.html) has the codes, and the other tables
+obus publishes. Both tables carry `latin`, `species` and `rank`, so a species can be selected by
+name:
 
 ```{r, eval = FALSE}
 dr_con("HL_length") |> filter(latin == "Sprattus sprattus")

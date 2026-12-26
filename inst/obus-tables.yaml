@@ -1,0 +1,492 @@
+# The dictionary of the tables obus derives, in the data-dict format opus uses.
+# Hand-written; tests/testthat/test-obus-tables.R keeps it in step with the
+# published columns and keys, and the articles read it. Ranges and examples were
+# read from the tables-v2026.12 files: what occurs there, not limits.
+#
+# Two conventions the format has no field for, both read by
+# vignettes/articles/_tables.R and the test:
+#   details: "DATRAS field: HL.SpeciesSex." -- the column is carried from the
+#     exchange tables; its definition and codes are opus's and are not repeated.
+#   details: "Key: a, b, c." on a table whose key has columns that may be
+#     missing. The format's primary_key implies "never missing", so it cannot
+#     say this.
+$version: 0.1.0
+$learn_more: http://data-dict.tidyverse.org/
+name: obus_tables
+label: The tables obus derives from DATRAS
+description: >-
+  What obus builds from the DATRAS exchange tables: the two catch tables, the
+  flags on their records, and the species and length-weight lookups. HH, HL and
+  CA are published with them as the exchange tables plus `.id`; their fields are
+  documented by opus.
+origin: https://github.com/einarhjorleifsson/obus/tree/main/data-raw
+version:
+  date: '2026-12-26'
+
+tables:
+- name: HL_length
+  label: Numbers at length
+  description: >-
+    One row per species and length class in a haul, for species that were
+    measured. A species that was only counted or weighed has no row here.
+  details: >-
+    Key: .id, Valid_Aphia, length_mm, accuracy, LengthType, SpeciesSex,
+    DevelopmentStage, SpeciesValidity.
+  origin: data-raw/DATASET_products.R
+  columns:
+  - name: .id
+    type: string
+    constraints: [required]
+    description: >-
+      Haul identifier: the eight fields ICES uses to identify a haul, joined
+      with `:`. Joins to `HH`, `HL` and `CA`.
+    examples: ['BITS:1991:1:DE:06S1:H20:33:28']
+  - name: Survey
+    type: string
+    examples: ['NS-IBTS', 'BTS', 'BITS']
+    constraints: [required]
+    description: Survey code, e.g. `NS-IBTS`
+    details: 'DATRAS field: HH.Survey.'
+  - name: Year
+    type: number(ordinal)
+    range: [1965, 2026]
+    constraints: [required]
+    description: Year of the haul
+    details: 'DATRAS field: HH.Year.'
+  - name: Quarter
+    type: number(ordinal)
+    range: [1, 4]
+    constraints: [required]
+    description: Quarter of the haul
+    details: 'DATRAS field: HH.Quarter.'
+  - name: Valid_Aphia
+    type: number(id)
+    examples: [126438, 126417, 127139]
+    constraints: [required, foreign_key]
+    description: WoRMS AphiaID of the taxon
+    details: 'DATRAS field: HL.Valid_Aphia.'
+  - name: latin
+    type: string
+    examples: ['Merlangius merlangus', 'Clupea harengus', 'Limanda limanda']
+    constraints: [required]
+    description: Scientific name in WoRMS
+  - name: species
+    type: string
+    examples: ['whiting', 'Atlantic herring', 'common dab']
+    description: English common name in WoRMS; missing where it has none
+  - name: rank
+    type: string
+    examples: ['Species', 'Genus', 'Family']
+    constraints: [required]
+    description: Taxonomic rank of the identification (`Species`, `Genus`, `Family`, ...)
+  - name: length_mm
+    type: number(quantity)
+    range: [0, 11930]
+    units: mm
+    constraints: [required]
+    description: Lower bound of the length class, in millimetres
+  - name: length_cm
+    type: number(quantity)
+    range: [0, 1193]
+    units: cm
+    constraints: [required]
+    description: '`length_mm / 10`'
+  - name: accuracy
+    type: number(quantity)
+    range: [0.1, 5]
+    units: cm
+    constraints: [required]
+    description: >-
+      Width of the length class, from ICES `LngtCode`. The middle of the class is
+      `length_cm + accuracy / 2`
+  - name: LengthType
+    type: string
+    examples: ['1', '2', '5']
+    description: >-
+      Which length was measured (total, standard, ...); missing where it was not
+      reported
+    details: 'DATRAS field: HL.LengthType.'
+  - name: SpeciesSex
+    type: string
+    examples: ['U', 'F', 'M']
+    description: Sex as reported; missing where it was not examined
+    details: 'DATRAS field: HL.SpeciesSex.'
+  - name: DevelopmentStage
+    type: string
+    examples: ['B', 'E']
+    description: Development stage as reported; missing for nearly all records
+    details: 'DATRAS field: HL.DevelopmentStage.'
+  - name: n_haul
+    type: number(quantity)
+    range: [0.24, 271957.9]
+    description: >-
+      Number at this length in the whole haul: `NumberAtLength` x
+      `SubsamplingFactor`. Under `DataType` C, which reports numbers per hour, it
+      is scaled back to the haul. Missing where the factor was not submitted, or
+      under `DataType` C where the haul has no positive duration
+  - name: n_hour
+    type: number(quantity)
+    range: [0.0408, 940339.35]
+    description: >-
+      `n_haul` per hour fished. Missing where the haul has no positive duration,
+      except under `DataType` C, which reports it directly
+  - name: n_measured
+    type: number(quantity)
+    range: [0.8, 271957.9]
+    description: >-
+      `NumberAtLength` as submitted, before raising; missing under `DataType` C,
+      which reports a rate and not a count
+  - name: SpeciesValidity
+    type: string
+    examples: ['1', '2', '10']
+    constraints: [required]
+    description: 'The record type: which data are present for the species'
+    details: 'DATRAS field: HL.SpeciesValidity.'
+
+- name: HL_summary
+  label: Catch per haul and species
+  description: >-
+    One row per species and record type in a haul, for every species recorded,
+    measured or not. Where a species has more than one record type in a haul, a
+    submitted total is usually repeated on each, so it must not be summed across
+    them.
+  origin: data-raw/DATASET_products.R
+  columns:
+  - name: .id
+    type: string
+    constraints: [primary_key]
+    description: >-
+      Haul identifier: the eight fields ICES uses to identify a haul, joined
+      with `:`. Joins to `HH`, `HL` and `CA`.
+    examples: ['BITS:1991:1:DE:06S1:H20:33:28']
+  - name: Survey
+    type: string
+    examples: ['NS-IBTS', 'BTS', 'DYFS']
+    constraints: [required]
+    description: Survey code, e.g. `NS-IBTS`
+    details: 'DATRAS field: HH.Survey.'
+  - name: Year
+    type: number(ordinal)
+    range: [1965, 2026]
+    constraints: [required]
+    description: Year of the haul
+    details: 'DATRAS field: HH.Year.'
+  - name: Quarter
+    type: number(ordinal)
+    range: [1, 4]
+    constraints: [required]
+    description: Quarter of the haul
+    details: 'DATRAS field: HH.Quarter.'
+  - name: Valid_Aphia
+    type: number(id)
+    examples: [127143, 126438, 127139]
+    constraints: [primary_key, foreign_key]
+    description: WoRMS AphiaID of the taxon
+    details: 'DATRAS field: HL.Valid_Aphia.'
+  - name: latin
+    type: string
+    examples: ['Pleuronectes platessa', 'Merlangius merlangus', 'Limanda limanda']
+    constraints: [required]
+    description: Scientific name in WoRMS
+  - name: species
+    type: string
+    examples: ['European plaice', 'whiting', 'common dab']
+    description: English common name in WoRMS; missing where it has none
+  - name: rank
+    type: string
+    examples: ['Species', 'Genus', 'Family']
+    constraints: [required]
+    description: Taxonomic rank of the identification (`Species`, `Genus`, `Family`, ...)
+  - name: n_totalnumber
+    type: number(quantity)
+    range: [0, 1721664]
+    description: >-
+      Number in the whole haul from the submitted `TotalNumber`, whether or not
+      anything was measured. Under `DataType` C, scaled from an hour to the haul
+  - name: n_totalnumber_hour
+    type: number(quantity)
+    range: [0, 8608320]
+    description: '`n_totalnumber` per hour fished'
+  - name: n_haul
+    type: number(quantity)
+    range: [0.3, 763754]
+    description: >-
+      The same total rebuilt from the raised length frequencies; missing where
+      the species was not measured, or where any of its lengths cannot be raised
+  - name: w_haul
+    type: number(quantity)
+    range: [-1350, 22642960]
+    units: g
+    description: >-
+      Weight in the whole haul from the submitted `SpeciesCategoryWeight`, summed
+      over categories; missing where no weight was reported. Some French NS-IBTS
+      records of 1988-1998 were submitted with a negative weight, and are kept
+  - name: w_hour
+    type: number(quantity)
+    range: [-900, 90571840]
+    units: g
+    description: '`w_haul` per hour fished'
+  - name: n_measured
+    type: number(quantity)
+    range: [0, 578730.97]
+    description: >-
+      Number measured, before raising: `0` for a species with no length data,
+      missing for lengths under `DataType` C
+  - name: p_females
+    type: number(quantity)
+    range: [0, 1]
+    description: >-
+      Proportion female among the sexed individuals, from the raised numbers at
+      length. Berried counts as female; missing where none were sexed
+  - name: SpeciesValidity
+    type: string
+    examples: ['1', '4', '7']
+    constraints: [primary_key]
+    description: 'The record type: which data are present for the species'
+    details: 'DATRAS field: HL.SpeciesValidity.'
+
+- name: species
+  label: Species names and classification
+  description: >-
+    One row per taxon code that occurs in `HL` or `CA`, with its name and
+    classification from WoRMS.
+  origin: data-raw/DATASET_species.R
+  columns:
+  - name: Valid_Aphia
+    type: number(id)
+    examples: [55, 69, 101]
+    constraints: [primary_key]
+    description: WoRMS AphiaID, as in the DATRAS records. Never replaced by a newer code
+  - name: latin
+    type: string
+    examples: ['Salpa', 'Abietinaria abietina', 'Abra']
+    constraints: [required]
+    description: Scientific name in WoRMS
+  - name: species
+    type: string
+    examples: ['brittlestar', 'sea lemon', 'Arctic sculpin']
+    description: English common name; the first WoRMS lists, and missing where it has none
+  - name: rank
+    type: string
+    examples: ['Species', 'Genus', 'Family']
+    constraints: [required]
+    description: Taxonomic rank of the code (`Species`, `Genus`, `Family`, ...)
+  - name: kingdom
+    type: string
+    examples: ['Animalia', 'Chromista', 'Plantae']
+    constraints: [required]
+    description: Kingdom
+  - name: phylum
+    type: string
+    examples: ['Chordata', 'Mollusca', 'Arthropoda']
+    constraints: [required]
+    description: Phylum
+  - name: class
+    type: string
+    examples: ['Teleostei', 'Malacostraca', 'Bivalvia']
+    description: Class; missing for a code above that rank
+  - name: order
+    type: string
+    examples: ['Decapoda', 'Perciformes', 'Gadiformes']
+    description: Order; missing for a code above that rank, or where WoRMS assigns none
+  - name: family
+    type: string
+    examples: ['Myctophidae', 'Rajidae', 'Sparidae']
+    description: Family; missing for a code above that rank, or where WoRMS assigns none
+  - name: genus
+    type: string
+    examples: ['Polybius', 'Liparis', 'Lycodes']
+    description: Genus; missing for a code above that rank
+  - name: worms_status
+    type: string
+    examples: ['accepted', 'superseded combination', 'unaccepted']
+    constraints: [required]
+    description: >-
+      What WoRMS says of the code: `accepted` for nearly all, otherwise why it is
+      not (`unaccepted`, `superseded combination`, ...)
+  - name: worms_aphia
+    type: number(id)
+    examples: [138763, 157033, 854485]
+    constraints: [required]
+    description: >-
+      The code WoRMS uses for the taxon today. Differs from `Valid_Aphia` where
+      the name has been replaced
+  - name: worms_name
+    type: string
+    examples: ['Archidoris pseudoargus', 'Calliactis palliata', 'Paraleptopentacta elongata']
+    constraints: [required]
+    description: The name that goes with `worms_aphia`
+
+- name: length_weight
+  label: Length-weight coefficients
+  description: >-
+    One row per taxon in `species`: the coefficients of weight = a x length^b,
+    with length in centimetres and weight in grams, and where they come from.
+    These are estimates obus makes or borrows, not DATRAS data.
+  origin: data-raw/DATASET_length_weight.R
+  columns:
+  - name: Valid_Aphia
+    type: number(id)
+    examples: [55, 69, 101]
+    constraints: [primary_key]
+    description: WoRMS AphiaID, as in `species`
+  - name: a
+    type: number(quantity)
+    range: [0, 2.4882]
+    description: >-
+      Coefficient a, for the middle of the length class and not its lower bound;
+      missing where there is no estimate
+  - name: b
+    type: number(quantity)
+    range: [2.0437, 3.7319]
+    description: Exponent b; missing where there is no estimate
+  - name: lw_source
+    type: enum
+    constraints: [required]
+    description: Where `a` and `b` come from, or why there are none
+    values:
+      ca_fit: Fitted by obus to the individual weights in CA
+      fishbase_bayes: FishBase's estimate for the species
+      fishbase_genus: FishBase's estimates pooled over the genus
+      fishbase_family: FishBase's estimates pooled over the family
+      sealifebase_species: SeaLifeBase's studies of the species, for invertebrates
+      sealifebase_genus: SeaLifeBase's studies pooled over the genus
+      sealifebase_family: SeaLifeBase's studies pooled over the family
+      default_constant: a = 0.01 and b = 3, a fish of ordinary shape; used where nothing better was found
+      unresolved: No estimate found, though one would make sense
+      not_applicable: Weight does not follow from a length in this group (jellyfish, sponges, starfish, ...)
+  - name: n_ca
+    type: number(quantity)
+    range: [30, 478106]
+    description: Number of individuals in the fit; only for `ca_fit`
+  - name: r2
+    type: number(quantity)
+    range: [0, 1]
+    description: R-squared of the fit, on the log scale; only for `ca_fit`
+  - name: sigma
+    type: number(quantity)
+    range: [0.065, 1.2071]
+    description: Residual standard deviation of the fit, on the log scale; only for `ca_fit`
+  - name: length_bearing
+    type: boolean
+    constraints: [required]
+    description: Whether the taxon has any length measurement in `HL`
+
+- name: length_type_conversion
+  label: Conversion to total length
+  description: >-
+    One row per species and length type that can be converted to total length:
+    total length = intercept + slope x length, both in centimetres. Only
+    conversions traced to a publication are included.
+  origin: data-raw/DATASET_length_type_conversion.R
+  columns:
+  - name: Valid_Aphia
+    type: number(id)
+    examples: [126472, 158960]
+    constraints: [primary_key, foreign_key]
+    description: WoRMS AphiaID, as in `species`
+  - name: from_type
+    type: string
+    examples: ['4']
+    constraints: [primary_key]
+    description: The length type converted from
+    details: 'DATRAS field: HL.LengthType.'
+  - name: intercept
+    type: number(quantity)
+    range: [-1.6368, 5.232]
+    units: cm
+    constraints: [required]
+    description: Intercept of the conversion
+  - name: slope
+    type: number(quantity)
+    range: [2.3455, 4.7399]
+    constraints: [required]
+    description: Slope of the conversion
+  - name: source
+    type: string
+    examples: ['Atkinson 1981', 'Atkinson 1991']
+    constraints: [required]
+    description: The publication the conversion comes from
+
+- name: hl_flag
+  label: Flags on catch records
+  description: >-
+    One row per flag on a species in a haul; a species with several flags has
+    several rows, and one with none has no row. The flags describe the records
+    and nothing is corrected. Most mark a property of the data, not an error.
+  origin: data-raw/DATASET_hl_flag.R
+  columns:
+  - name: .id
+    type: string
+    examples: ['BTS:2001:3:NL:64T2:BT8:41F005:5', 'BTS:2002:3:NL:64T2:BT8:50F257:57', 'BTS:2000:3:NL:64T2:BT8:45E724:24']
+    constraints: [primary_key]
+    description: Haul identifier, as in `HL_summary`
+  - name: Valid_Aphia
+    type: number(id)
+    examples: [126417, 127139, 126438]
+    constraints: [primary_key, foreign_key]
+    description: WoRMS AphiaID of the taxon
+    details: 'DATRAS field: HL.Valid_Aphia.'
+  - name: code
+    type: string
+    examples: ['WGT_NONE', 'CNT_NO_LENGTH', 'CNT_ARITH']
+    constraints: [primary_key, foreign_key]
+    description: The flag; `hl_flag_code` says what it means
+
+- name: hl_flag_code
+  label: What the flags mean
+  description: One row per flag used in `hl_flag`.
+  origin: data-raw/hl_flag_code.csv
+  columns:
+  - name: code
+    type: string
+    examples: ['CNT_ARITH', 'CNT_C_SMALL', 'CNT_C_SUBFACTOR_CONFLICT']
+    constraints: [primary_key]
+    description: The flag, as in `hl_flag`
+  - name: kind
+    type: enum
+    constraints: [required]
+    description: What sort of thing the flag records; not how serious it is
+    values:
+      property: The format behaving as documented; not a defect
+      intrinsic: A difference that cannot come out exact; not a defect
+      suspect: A recognisable defect in the submission
+      unexplained: A real pattern whose cause is not established
+  - name: affects
+    type: enum
+    constraints: [required]
+    description: Which columns the flag concerns
+    values:
+      count: The numbers
+      weight: The weights
+      rate: The values per hour
+      both: Numbers and weights
+  - name: label
+    type: string
+    examples: ['Raising factor absent', 'Duplicated length rows']
+    constraints: [required]
+    description: The flag in a few words
+  - name: meaning
+    type: string
+    examples: ['The two totals differ by a whole fish or more and the record matches none of the classified patterns.', 'No catch weight was reported for this species, so w_haul is NA rather than 0. Not weighed is not weighed nothing.']
+    constraints: [required]
+    description: What the flag means and how the record came to have it
+  - name: evidence
+    type: string
+    examples: ['derived', 'vocabulary, HH DataType -9']
+    constraints: [required]
+    description: The ICES document behind it, or `derived` where it rests on the data alone
+
+relationships:
+- join: HL_length.Valid_Aphia = species.Valid_Aphia
+  cardinality: many-to-one
+- join: HL_summary.Valid_Aphia = species.Valid_Aphia
+  cardinality: many-to-one
+- join: length_weight.Valid_Aphia = species.Valid_Aphia
+  cardinality: one-to-one
+- join: length_type_conversion.Valid_Aphia = species.Valid_Aphia
+  cardinality: many-to-one
+- join: hl_flag.Valid_Aphia = species.Valid_Aphia
+  cardinality: many-to-one
+- join: hl_flag.code = hl_flag_code.code
+  cardinality: many-to-one

@@ -1,0 +1,216 @@
+---
+title: "The tables, column by column"
+subtitle: "What a row is in each table obus derives, what each column means, and what the codes stand for."
+format:
+  html:
+    toc: true
+    toc-depth: 3
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", echo = FALSE,
+                      message = FALSE, warning = FALSE)
+library(obus)
+library(dplyr)
+source("_tables.R")
+show_columns <- function(table) {
+  cat(squash(OBUS[[table]]$description), "\n\n")
+  print(knitr::kable(column_table(table), row.names = FALSE))
+}
+show_codes <- function(table, column) {
+  knitr::kable(code_table(table, column), row.names = FALSE)
+}
+```
+
+`dr_con()` opens ten tables. Three of them, `HH`, `HL` and `CA`, are the DATRAS
+exchange tables as [{opus}](https://einarhjorleifsson.github.io/opus/) stages
+them, with one column added: `.id`, which identifies the haul. Their fields are
+described in
+[opus's dictionary](https://einarhjorleifsson.github.io/opus/articles/dictionary.html).
+The other seven are obus's own, and this page describes them.
+
+| Table | What it holds |
+|---|---|
+| [`HL_length`](#hl_length) | Numbers at length, for species that were measured |
+| [`HL_summary`](#hl_summary) | Numbers and weight per haul and species, measured or not |
+| [`species`](#species) | Names and classification |
+| [`length_weight`](#length_weight) | Coefficients for predicting weight from length |
+| [`length_type_conversion`](#length_type_conversion) | Conversions to total length |
+| [`hl_flag`](#hl_flag) | Flags on catch records |
+| [`hl_flag_code`](#hl_flag_code) | What the flags mean |
+
+In the tables below, `*` marks the columns that together identify a row. A join
+on fewer of them repeats rows. *Missing* is `NA` in R: a value that is not known
+is never written as 0. Where a column is carried unchanged from DATRAS, the link
+leads to ICES's definition in opus.
+
+[Two catch tables for DATRAS](catch-tables.html) explains why the catch tables
+look as they do, and
+[How the catch tables are built](building-the-tables.html) shows each step.
+
+The text on this page comes from one file, which can also be read in R:
+
+```{r, echo = TRUE, eval = FALSE}
+yaml::read_yaml(system.file("obus-tables.yaml", package = "obus"))
+```
+
+## The haul identifier
+
+`.id` is obus's own and not a DATRAS field. It joins the eight fields that
+identify a haul in DATRAS with `:`, in this order: `Survey`, `Year`, `Quarter`,
+`Country`, `Platform`, `Gear`, `StationName` and `HaulNumber`.
+
+```{r, echo = TRUE}
+dr_con("HH") |>
+  filter(Survey == "BITS", Year == 1991, Quarter == 1) |>
+  select(.id, Country, Platform, Gear, StationName, HaulNumber) |>
+  arrange(.id) |>
+  head(3) |>
+  collect()
+```
+
+A field that is missing is written as `NA` within the identifier, so it always has
+eight parts. It is unique in `HH`. Some `CA` records do not say which haul they
+come from; their `.id` matches no haul, and a join to `HH` drops them.
+
+## `HL_length` {#hl_length}
+
+```{r, results = "asis"}
+show_columns("HL_length")
+```
+
+## `HL_summary` {#hl_summary}
+
+```{r, results = "asis"}
+show_columns("HL_summary")
+```
+
+`n_totalnumber` and `n_haul` are two routes to the same number, and they do not
+always agree. For fish they are close. For invertebrates, which are often counted
+and not measured, `n_haul` sees only part of the catch.
+
+### Codes in the catch tables
+
+These are ICES's codes, and only those that occur in `HL`.
+
+**`SpeciesValidity`** says which data were recorded for the species in the haul.
+Keeping only `1` removes real records, not only poor ones. ICES's own sources
+differ on which codes enter its products; the notes here are from its vocabulary.
+
+```{r}
+show_codes("HL_length", "SpeciesValidity")
+```
+
+**`LengthType`**
+
+```{r}
+show_codes("HL_length", "LengthType")
+```
+
+**`SpeciesSex`**
+
+```{r}
+show_codes("HL_length", "SpeciesSex")
+```
+
+**`DevelopmentStage`**
+
+```{r}
+show_codes("HL_length", "DevelopmentStage")
+```
+
+## `species` {#species}
+
+```{r, results = "asis"}
+show_columns("species")
+```
+
+## `length_weight` {#length_weight}
+
+```{r, results = "asis"}
+show_columns("length_weight")
+```
+
+**`lw_source`**, from the best evidence to none. The first that applies is used.
+
+```{r}
+show_codes("length_weight", "lw_source")
+```
+
+`dr_add_predicted_weight()` uses this table, and keeps `lw_source` beside each
+predicted weight.
+
+## `length_type_conversion` {#length_type_conversion}
+
+```{r, results = "asis"}
+show_columns("length_type_conversion")
+```
+
+The whole table:
+
+```{r}
+dr_con("length_type_conversion") |>
+  left_join(dr_con("species") |> select(Valid_Aphia, latin), by = "Valid_Aphia") |>
+  select(Valid_Aphia, latin, from_type, intercept, slope, source) |>
+  arrange(Valid_Aphia) |>
+  collect() |>
+  knitr::kable()
+```
+
+## `hl_flag` {#hl_flag}
+
+```{r, results = "asis"}
+show_columns("hl_flag")
+```
+
+## `hl_flag_code` {#hl_flag_code}
+
+```{r, results = "asis"}
+show_columns("hl_flag_code")
+```
+
+**`kind`**
+
+```{r}
+show_codes("hl_flag_code", "kind")
+```
+
+**`affects`**
+
+```{r}
+show_codes("hl_flag_code", "affects")
+```
+
+### The flags
+
+A long explanation opens with a click.
+
+```{r, results = "asis"}
+# Written as HTML: pandoc drops <details> from a cell of a markdown table.
+esc <- function(x) gsub(">", "&gt;", gsub("<", "&lt;", gsub("&", "&amp;", x, fixed = TRUE), fixed = TRUE), fixed = TRUE)
+fold <- function(x) {
+  first <- sub("^(.*?[.])\\s.*$", "\\1", x, perl = TRUE)
+  ifelse(nchar(x) <= 300, esc(x),
+         paste0(esc(first), "<details><summary>More</summary>",
+                esc(substring(x, nchar(first) + 2)), "</details>"))
+}
+flags <- dr_con("hl_flag_code") |>
+  collect() |>
+  arrange(match(affects, c("count", "weight", "rate", "both")),
+          match(kind, c("property", "intrinsic", "suspect", "unexplained")), code)
+cat("\n```{=html}\n",
+    '<div class="table-responsive"><table class="table" data-quarto-disable-processing="true">',
+    "<thead><tr><th>Flag</th><th>Kind</th><th>Affects</th><th>Meaning</th></tr></thead><tbody>\n",
+    sprintf("<tr><td><code>%s</code></td><td>%s</td><td>%s</td><td><strong>%s.</strong> %s</td></tr>\n",
+            esc(flags$code), esc(flags$kind), esc(flags$affects), esc(flags$label),
+            fold(flags$meaning)),
+    "</tbody></table></div>\n```\n", sep = "")
+```
+
+## ICES's own products
+
+The release also holds `CPUEL.parquet` and `FL.parquet`: ICES's catch per unit
+effort at length and its FlexFile, with ICES's own column names and every row, plus
+`.id` where a row can be matched to one haul. `dr_con()` does not open them.
+CPUEL can hold more than one calculation for the same haul, told apart by
+`Cal_DateID`, so summing without choosing one can count a haul twice.

@@ -55,7 +55,8 @@ looks like; the evidence lives at the pointer.
 ## Later
 
 - [ ] **Embed metadata in the derived parquet files.** The design is in
-      `AGENTS.md`; it needs the opus-side writer exported first. Done looks like:
+      `AGENTS.md` and the content is `inst/obus-tables.yaml`; it needs the
+      opus-side writer exported first. Done looks like:
       every file obus publishes answers `parquet_kv_metadata()` with a dictionary
       for obus's own columns, a provenance block carrying the source archive's
       `dict_sha256`, and a machine-readable grain.

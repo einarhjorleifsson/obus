@@ -576,6 +576,12 @@ visible only in the release notes. The decision:
    `n_hour`, `n_measured`, `length_mm`, `length_cm`, `length_cm_mid`,
    `accuracy`, `w_haul`). Principle 1 forbids re-deriving DATRAS names, not
    documenting the columns obus creates.
+   That content exists: `inst/obus-tables.yaml`, in opus's format, describes the
+   seven derived tables, their columns, codes and keys. A column carried from the
+   exchange tables only names its opus field there. The articles read it, and
+   `test-obus-tables.R` holds it to the published columns and keys. Keep it plain
+   ASCII: outside a UTF-8 session `yaml::read_yaml()` stops at the first other
+   character, with only a warning.
 3. **The source archive's `dict_sha256` is non-negotiable**, so a stale file is
    self-evident rather than invisible. The grain belongs in the block too: a
    machine-readable grain is testable.
