@@ -25,7 +25,7 @@ library(dplyr)
 ## Inputs
 
 The inputs are the HH and HL records of the raw archive, which
-[opus](https://github.com/einarhjorleifsson/opus) downloads from DATRAS
+[opus](https://einarhjorleifsson.github.io/opus/) downloads from DATRAS
 and stores with ICES’s field names.
 [`dr_con_raw()`](https://einarhjorleifsson.github.io/obus/reference/dr_con_raw.md)
 reads them. Both tables are built from the same two inputs:

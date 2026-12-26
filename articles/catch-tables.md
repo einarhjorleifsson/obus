@@ -273,7 +273,7 @@ survey, following ICES’s written procedure:
 | `LengthClass` is a lower bound | weights predicted from it are biased low, since (W = aL^b) is convex | kept as the bound; [`dr_add_length_mid()`](https://einarhjorleifsson.github.io/obus/reference/dr_add_length_mid.md) adds the midpoint |
 | totals repeat across length rows, sex rows and sub-sampling categories | the same fish counted several times | one total per species and record type, in `HL_summary` |
 | totals repeat across record types (`SpeciesValidity`) | the same fish counted twice | [`dr_add_catch()`](https://einarhjorleifsson.github.io/obus/reference/dr_add_catch.md) takes the total once and sums `n_haul` |
-| `-9` marks an absent value | a sentinel in the arithmetic | nulled once, per field, in [opus](https://github.com/einarhjorleifsson/opus) |
+| `-9` marks an absent value | a sentinel in the arithmetic | nulled once, per field, in [opus](https://einarhjorleifsson.github.io/opus/) |
 | invalid hauls are in the archive | silently included | kept; the caller filters on `HaulValidity` |
 
 ## The two tables
@@ -286,49 +286,51 @@ species that were measured. `*` marks the fields that identify a row.
 
 | Column | Type | Key | Meaning |
 |:---|:---|:---|:---|
-| `.id` | character | \* | Haul identifier: the eight fields ICES uses to identify a haul, joined with `:` |
+| `.id` | character | \* | Haul identifier: the eight fields ICES uses to identify a haul, joined with `:`. Joins to `HH`, `HL` and `CA`. |
 | `Survey` | character |  | Survey code, e.g. `NS-IBTS` |
 | `Year` | integer |  | Year of the haul |
 | `Quarter` | integer |  | Quarter of the haul |
-| `Valid_Aphia` | integer | \* | WoRMS AphiaID of the accepted taxon |
-| `latin` | character |  | Accepted scientific name |
-| `species` | character |  | Common name |
+| `Valid_Aphia` | integer | \* | WoRMS AphiaID of the taxon |
+| `latin` | character |  | Scientific name in WoRMS |
+| `species` | character |  | English common name in WoRMS; missing where it has none |
 | `rank` | character |  | Taxonomic rank of the identification (`Species`, `Genus`, `Family`, …) |
 | `length_mm` | integer | \* | Lower bound of the length class, in millimetres |
 | `length_cm` | numeric |  | `length_mm / 10` |
-| `accuracy` | numeric | \* | Class width in centimetres, from ICES `LngtCode` |
-| `LengthType` | character | \* | ICES `LenMeasType`: which length was measured (total, standard, …) |
-| `SpeciesSex` | character | \* | ICES `Sex` as reported: `F`, `M`, `U`, `B` (berried) or `NA` (not examined) |
-| `DevelopmentStage` | character | \* | ICES `DevStage` as reported |
-| `n_haul` | numeric |  | Number at this length in the whole haul: `NumberAtLength` × `SubsamplingFactor` |
-| `n_hour` | numeric |  | `n_haul` per hour fished |
-| `n_measured` | numeric |  | `NumberAtLength` as submitted, before raising; `NA` under `DataType` C |
-| `SpeciesValidity` | character | \* | ICES `SpecVal`: the record type, i.e. which data are present |
+| `accuracy` | numeric | \* | Width of the length class, from ICES `LngtCode`. The middle of the class is `length_cm + accuracy / 2` |
+| `LengthType` | character | \* | Which length was measured (total, standard, …); missing where it was not reported |
+| `SpeciesSex` | character | \* | Sex as reported; missing where it was not examined |
+| `DevelopmentStage` | character | \* | Development stage as reported; missing for nearly all records |
+| `n_haul` | numeric |  | Number at this length in the whole haul: `NumberAtLength` x `SubsamplingFactor`. Under `DataType` C, which reports numbers per hour, it is scaled back to the haul. Missing where the factor was not submitted, or under `DataType` C where the haul has no positive duration |
+| `n_hour` | numeric |  | `n_haul` per hour fished. Missing where the haul has no positive duration, except under `DataType` C, which reports it directly |
+| `n_measured` | numeric |  | `NumberAtLength` as submitted, before raising; missing under `DataType` C, which reports a rate and not a count |
+| `SpeciesValidity` | character | \* | The record type: which data are present for the species |
 
 **`HL_summary`**: one row per species and record type in a haul, for
 every species recorded, measured or not.
 
 | Column | Type | Key | Meaning |
 |:---|:---|:---|:---|
-| `.id` | character | \* | Haul identifier: the eight fields ICES uses to identify a haul, joined with `:` |
+| `.id` | character | \* | Haul identifier: the eight fields ICES uses to identify a haul, joined with `:`. Joins to `HH`, `HL` and `CA`. |
 | `Survey` | character |  | Survey code, e.g. `NS-IBTS` |
 | `Year` | integer |  | Year of the haul |
 | `Quarter` | integer |  | Quarter of the haul |
-| `Valid_Aphia` | integer | \* | WoRMS AphiaID of the accepted taxon |
-| `latin` | character |  | Accepted scientific name |
-| `species` | character |  | Common name |
+| `Valid_Aphia` | integer | \* | WoRMS AphiaID of the taxon |
+| `latin` | character |  | Scientific name in WoRMS |
+| `species` | character |  | English common name in WoRMS; missing where it has none |
 | `rank` | character |  | Taxonomic rank of the identification (`Species`, `Genus`, `Family`, …) |
-| `n_totalnumber` | numeric |  | The submitted `TotalNo`, present whether or not anything was measured |
+| `n_totalnumber` | numeric |  | Number in the whole haul from the submitted `TotalNumber`, whether or not anything was measured. Under `DataType` C, scaled from an hour to the haul |
 | `n_totalnumber_hour` | numeric |  | `n_totalnumber` per hour fished |
-| `n_haul` | numeric |  | The same total rebuilt from the raised length frequencies |
-| `w_haul` | numeric |  | Submitted `CatCatchWgt` for the species in the haul |
+| `n_haul` | numeric |  | The same total rebuilt from the raised length frequencies; missing where the species was not measured, or where any of its lengths cannot be raised |
+| `w_haul` | numeric |  | Weight in the whole haul from the submitted `SpeciesCategoryWeight`, summed over categories; missing where no weight was reported. Some French NS-IBTS records of 1988-1998 were submitted with a negative weight, and are kept |
 | `w_hour` | numeric |  | `w_haul` per hour fished |
-| `n_measured` | numeric |  | Fish measured, before raising; `0` with no length data, `NA` under `DataType` C |
-| `p_females` | numeric |  | Proportion female, from the counts per sex |
-| `SpeciesValidity` | character | \* | ICES `SpecVal`: the record type, i.e. which data are present |
+| `n_measured` | numeric |  | Number measured, before raising: `0` for a species with no length data, missing for lengths under `DataType` C |
+| `p_females` | numeric |  | Proportion female among the sexed individuals, from the raised numbers at length. Berried counts as female; missing where none were sexed |
+| `SpeciesValidity` | character | \* | The record type: which data are present for the species |
 
-Both tables carry `latin`, `species` and `rank`, so a species can be
-selected by name:
+[The tables, column by
+column](https://einarhjorleifsson.github.io/obus/articles/tables.md) has
+the codes, and the other tables obus publishes. Both tables carry
+`latin`, `species` and `rank`, so a species can be selected by name:
 
 ``` r
 
@@ -766,7 +768,7 @@ new names; HH, CA and LT are still served under the old ones. The raw
 archive and every [obus](https://einarhjorleifsson.github.io/obus/)
 table use the new names.
 
-[opus](https://github.com/einarhjorleifsson/opus) checks ICES’s pairs
+[opus](https://einarhjorleifsson.github.io/opus/) checks ICES’s pairs
 against the names each operation returns, and stores the result in every
 parquet file, so the crosswalk always describes the data it ships with:
 

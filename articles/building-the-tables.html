@@ -35,6 +35,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
 <li><a class="dropdown-item" href="../articles/catch-tables.html">Two catch tables for DATRAS</a></li>
+    <li><a class="dropdown-item" href="../articles/tables.html">The tables, column by column</a></li>
     <li><a class="dropdown-item" href="../articles/building-the-tables.html">How the catch tables are built</a></li>
     <li><a class="dropdown-item" href="../articles/plots.html">Plots from the catch tables</a></li>
   </ul>
@@ -77,7 +78,7 @@
 </div>
 <section class="section level2"><h2 id="inputs">Inputs<a class="anchor" aria-label="anchor" href="#inputs"></a>
 </h2>
-<p>The inputs are the HH and HL records of the raw archive, which <a href="https://github.com/einarhjorleifsson/opus" class="external-link">opus</a> downloads from DATRAS and stores with ICES’s field names. <code><a href="../reference/dr_con_raw.html">dr_con_raw()</a></code> reads them. Both tables are built from the same two inputs:</p>
+<p>The inputs are the HH and HL records of the raw archive, which <a href="https://einarhjorleifsson.github.io/opus/" class="external-link">opus</a> downloads from DATRAS and stores with ICES’s field names. <code><a href="../reference/dr_con_raw.html">dr_con_raw()</a></code> reads them. Both tables are built from the same two inputs:</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">hh</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/dr_con_raw.html">dr_con_raw</a></span><span class="op">(</span><span class="st">"HH"</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="../reference/dr_add_id.html">dr_add_id</a></span><span class="op">(</span><span class="op">)</span></span>

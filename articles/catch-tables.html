@@ -35,6 +35,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
 <li><a class="dropdown-item" href="../articles/catch-tables.html">Two catch tables for DATRAS</a></li>
+    <li><a class="dropdown-item" href="../articles/tables.html">The tables, column by column</a></li>
     <li><a class="dropdown-item" href="../articles/building-the-tables.html">How the catch tables are built</a></li>
     <li><a class="dropdown-item" href="../articles/plots.html">Plots from the catch tables</a></li>
   </ul>
@@ -423,7 +424,7 @@
 <td>
 <code>-9</code> marks an absent value</td>
 <td>a sentinel in the arithmetic</td>
-<td>nulled once, per field, in <a href="https://github.com/einarhjorleifsson/opus" class="external-link">opus</a>
+<td>nulled once, per field, in <a href="https://einarhjorleifsson.github.io/opus/" class="external-link">opus</a>
 </td>
 </tr>
 <tr class="odd">
@@ -441,10 +442,10 @@
 <div class="cell-output-display">
 <table class="table caption-top">
 <colgroup>
-<col style="width: 16%">
-<col style="width: 8%">
+<col style="width: 6%">
 <col style="width: 3%">
-<col style="width: 70%">
+<col style="width: 1%">
+<col style="width: 89%">
 </colgroup>
 <thead><tr class="header">
 <th style="text-align: left;">Column</th>
@@ -457,8 +458,7 @@
 <td style="text-align: left;"><code>.id</code></td>
 <td style="text-align: left;">character</td>
 <td style="text-align: left;">*</td>
-<td style="text-align: left;">Haul identifier: the eight fields ICES uses to identify a haul, joined with <code>:</code>
-</td>
+<td style="text-align: left;">Haul identifier: the eight fields ICES uses to identify a haul, joined with <code>:</code>. Joins to <code>HH</code>, <code>HL</code> and <code>CA</code>.</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"><code>Survey</code></td>
@@ -483,19 +483,19 @@
 <td style="text-align: left;"><code>Valid_Aphia</code></td>
 <td style="text-align: left;">integer</td>
 <td style="text-align: left;">*</td>
-<td style="text-align: left;">WoRMS AphiaID of the accepted taxon</td>
+<td style="text-align: left;">WoRMS AphiaID of the taxon</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"><code>latin</code></td>
 <td style="text-align: left;">character</td>
 <td style="text-align: left;"></td>
-<td style="text-align: left;">Accepted scientific name</td>
+<td style="text-align: left;">Scientific name in WoRMS</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"><code>species</code></td>
 <td style="text-align: left;">character</td>
 <td style="text-align: left;"></td>
-<td style="text-align: left;">Common name</td>
+<td style="text-align: left;">English common name in WoRMS; missing where it has none</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"><code>rank</code></td>
@@ -519,53 +519,52 @@
 <td style="text-align: left;"><code>accuracy</code></td>
 <td style="text-align: left;">numeric</td>
 <td style="text-align: left;">*</td>
-<td style="text-align: left;">Class width in centimetres, from ICES <code>LngtCode</code>
+<td style="text-align: left;">Width of the length class, from ICES <code>LngtCode</code>. The middle of the class is <code>length_cm + accuracy / 2</code>
 </td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"><code>LengthType</code></td>
 <td style="text-align: left;">character</td>
 <td style="text-align: left;">*</td>
-<td style="text-align: left;">ICES <code>LenMeasType</code>: which length was measured (total, standard, …)</td>
+<td style="text-align: left;">Which length was measured (total, standard, …); missing where it was not reported</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"><code>SpeciesSex</code></td>
 <td style="text-align: left;">character</td>
 <td style="text-align: left;">*</td>
-<td style="text-align: left;">ICES <code>Sex</code> as reported: <code>F</code>, <code>M</code>, <code>U</code>, <code>B</code> (berried) or <code>NA</code> (not examined)</td>
+<td style="text-align: left;">Sex as reported; missing where it was not examined</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"><code>DevelopmentStage</code></td>
 <td style="text-align: left;">character</td>
 <td style="text-align: left;">*</td>
-<td style="text-align: left;">ICES <code>DevStage</code> as reported</td>
+<td style="text-align: left;">Development stage as reported; missing for nearly all records</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"><code>n_haul</code></td>
 <td style="text-align: left;">numeric</td>
 <td style="text-align: left;"></td>
-<td style="text-align: left;">Number at this length in the whole haul: <code>NumberAtLength</code> × <code>SubsamplingFactor</code>
-</td>
+<td style="text-align: left;">Number at this length in the whole haul: <code>NumberAtLength</code> x <code>SubsamplingFactor</code>. Under <code>DataType</code> C, which reports numbers per hour, it is scaled back to the haul. Missing where the factor was not submitted, or under <code>DataType</code> C where the haul has no positive duration</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"><code>n_hour</code></td>
 <td style="text-align: left;">numeric</td>
 <td style="text-align: left;"></td>
 <td style="text-align: left;">
-<code>n_haul</code> per hour fished</td>
+<code>n_haul</code> per hour fished. Missing where the haul has no positive duration, except under <code>DataType</code> C, which reports it directly</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"><code>n_measured</code></td>
 <td style="text-align: left;">numeric</td>
 <td style="text-align: left;"></td>
 <td style="text-align: left;">
-<code>NumberAtLength</code> as submitted, before raising; <code>NA</code> under <code>DataType</code> C</td>
+<code>NumberAtLength</code> as submitted, before raising; missing under <code>DataType</code> C, which reports a rate and not a count</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"><code>SpeciesValidity</code></td>
 <td style="text-align: left;">character</td>
 <td style="text-align: left;">*</td>
-<td style="text-align: left;">ICES <code>SpecVal</code>: the record type, i.e. which data are present</td>
+<td style="text-align: left;">The record type: which data are present for the species</td>
 </tr>
 </tbody>
 </table>
@@ -576,10 +575,10 @@
 <div class="cell-output-display">
 <table class="table caption-top">
 <colgroup>
-<col style="width: 18%">
 <col style="width: 8%">
 <col style="width: 3%">
-<col style="width: 69%">
+<col style="width: 1%">
+<col style="width: 86%">
 </colgroup>
 <thead><tr class="header">
 <th style="text-align: left;">Column</th>
@@ -592,8 +591,7 @@
 <td style="text-align: left;"><code>.id</code></td>
 <td style="text-align: left;">character</td>
 <td style="text-align: left;">*</td>
-<td style="text-align: left;">Haul identifier: the eight fields ICES uses to identify a haul, joined with <code>:</code>
-</td>
+<td style="text-align: left;">Haul identifier: the eight fields ICES uses to identify a haul, joined with <code>:</code>. Joins to <code>HH</code>, <code>HL</code> and <code>CA</code>.</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"><code>Survey</code></td>
@@ -618,19 +616,19 @@
 <td style="text-align: left;"><code>Valid_Aphia</code></td>
 <td style="text-align: left;">integer</td>
 <td style="text-align: left;">*</td>
-<td style="text-align: left;">WoRMS AphiaID of the accepted taxon</td>
+<td style="text-align: left;">WoRMS AphiaID of the taxon</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"><code>latin</code></td>
 <td style="text-align: left;">character</td>
 <td style="text-align: left;"></td>
-<td style="text-align: left;">Accepted scientific name</td>
+<td style="text-align: left;">Scientific name in WoRMS</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"><code>species</code></td>
 <td style="text-align: left;">character</td>
 <td style="text-align: left;"></td>
-<td style="text-align: left;">Common name</td>
+<td style="text-align: left;">English common name in WoRMS; missing where it has none</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"><code>rank</code></td>
@@ -642,7 +640,7 @@
 <td style="text-align: left;"><code>n_totalnumber</code></td>
 <td style="text-align: left;">numeric</td>
 <td style="text-align: left;"></td>
-<td style="text-align: left;">The submitted <code>TotalNo</code>, present whether or not anything was measured</td>
+<td style="text-align: left;">Number in the whole haul from the submitted <code>TotalNumber</code>, whether or not anything was measured. Under <code>DataType</code> C, scaled from an hour to the haul</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"><code>n_totalnumber_hour</code></td>
@@ -655,13 +653,13 @@
 <td style="text-align: left;"><code>n_haul</code></td>
 <td style="text-align: left;">numeric</td>
 <td style="text-align: left;"></td>
-<td style="text-align: left;">The same total rebuilt from the raised length frequencies</td>
+<td style="text-align: left;">The same total rebuilt from the raised length frequencies; missing where the species was not measured, or where any of its lengths cannot be raised</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"><code>w_haul</code></td>
 <td style="text-align: left;">numeric</td>
 <td style="text-align: left;"></td>
-<td style="text-align: left;">Submitted <code>CatCatchWgt</code> for the species in the haul</td>
+<td style="text-align: left;">Weight in the whole haul from the submitted <code>SpeciesCategoryWeight</code>, summed over categories; missing where no weight was reported. Some French NS-IBTS records of 1988-1998 were submitted with a negative weight, and are kept</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"><code>w_hour</code></td>
@@ -674,25 +672,25 @@
 <td style="text-align: left;"><code>n_measured</code></td>
 <td style="text-align: left;">numeric</td>
 <td style="text-align: left;"></td>
-<td style="text-align: left;">Fish measured, before raising; <code>0</code> with no length data, <code>NA</code> under <code>DataType</code> C</td>
+<td style="text-align: left;">Number measured, before raising: <code>0</code> for a species with no length data, missing for lengths under <code>DataType</code> C</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"><code>p_females</code></td>
 <td style="text-align: left;">numeric</td>
 <td style="text-align: left;"></td>
-<td style="text-align: left;">Proportion female, from the counts per sex</td>
+<td style="text-align: left;">Proportion female among the sexed individuals, from the raised numbers at length. Berried counts as female; missing where none were sexed</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"><code>SpeciesValidity</code></td>
 <td style="text-align: left;">character</td>
 <td style="text-align: left;">*</td>
-<td style="text-align: left;">ICES <code>SpecVal</code>: the record type, i.e. which data are present</td>
+<td style="text-align: left;">The record type: which data are present for the species</td>
 </tr>
 </tbody>
 </table>
 </div>
 </div>
-<p>Both tables carry <code>latin</code>, <code>species</code> and <code>rank</code>, so a species can be selected by name:</p>
+<p><a href="tables.html">The tables, column by column</a> has the codes, and the other tables obus publishes. Both tables carry <code>latin</code>, <code>species</code> and <code>rank</code>, so a species can be selected by name:</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/dr_con.html">dr_con</a></span><span class="op">(</span><span class="st">"HL_length"</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">latin</span> <span class="op">==</span> <span class="st">"Sprattus sprattus"</span><span class="op">)</span></span></code></pre></div>
@@ -1108,7 +1106,7 @@
 <section class="level2"><h3 id="two-naming-layers">Field names<a class="anchor" aria-label="anchor" href="#two-naming-layers"></a>
 </h3>
 <p>Every field name in <a href="https://einarhjorleifsson.github.io/obus/">obus</a> is ICES’s. ICES is renaming DATRAS’s fields table by table, and publishes the old-to-new pairs in two places: the <code>getDatrasFieldList</code> web-service operation, and the December 2024 <em>DATRAS New Headers Lookup</em> <span class="citation" data-cites="ices2024newheaders">(<a href="#ref-ices2024newheaders" role="doc-biblioref">ICES Data Centre – DATRAS 2024</a>)</span>. HL is served under the new names; HH, CA and LT are still served under the old ones. The raw archive and every <a href="https://einarhjorleifsson.github.io/obus/">obus</a> table use the new names.</p>
-<p><a href="https://github.com/einarhjorleifsson/opus" class="external-link">opus</a> checks ICES’s pairs against the names each operation returns, and stores the result in every parquet file, so the crosswalk always describes the data it ships with:</p>
+<p><a href="https://einarhjorleifsson.github.io/opus/" class="external-link">opus</a> checks ICES’s pairs against the names each operation returns, and stores the result in every parquet file, so the crosswalk always describes the data it ships with:</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">xw</span> <span class="op">&lt;-</span> <span class="fu">opus</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/opus/man/op_crosswalk.html" class="external-link">op_crosswalk</a></span><span class="op">(</span><span class="st">"HL"</span><span class="op">)</span></span>
